@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Super Sticky Notes & Form App (Vol 2)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+
+</head>
+<body class="dark flex">
+
+    <!-- Authentication Section -->
+    <section id="auth-section" class="module-section flex items-center justify-center h-screen w-full">
+        <div class="bg-white dark:bg-gray-800 p-8 rounded-lg shadow-xl max-w-md w-full text-center">
+            <h2 id="auth-title" class="text-4xl font-bold text-gray-700 dark:text-gray-200 mb-6 font-handwriting">Login</h2>
+            <p id="auth-message" class="text-red-500 dark:text-red-400 mb-4"></p>
+
+            <!-- Login Form -->
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <input type="text" id="login-username" placeholder="Username" class="w-full px-4 py-2 text-lg rounded-md bg-gray-100 dark:bg-gray-700 border-2 border-gray-400 dark:border-gray-600 focus-ring shadow-inner text-gray-700 dark:text-gray-200 font-handwriting" required>
+                </div>
+                <div>
+                    <input type="password" id="login-password" placeholder="Password" class="w-full px-4 py-2 text-lg rounded-md bg-gray-100 dark:bg-gray-700 border-2 border-gray-400 dark:border-gray-600 focus-ring shadow-inner text-gray-700 dark:text-gray-200 font-handwriting" required>
+                </div>
+                <button type="submit" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Login</button>
+                <p class="text-gray-600 dark:text-gray-300">Don't have an account? <button type="button" id="show-signup-btn" class="text-blue-500 hover:underline">Sign Up</button></p>
+            </form>
+
+            <!-- Signup Form -->
+            <form id="signup-form" class="space-y-4 hidden">
+                <div>
+                    <input type="text" id="signup-username" placeholder="Username" class="w-full px-4 py-2 text-lg rounded-md bg-gray-100 dark:bg-gray-700 border-2 border-gray-400 dark:border-gray-600 focus-ring shadow-inner text-gray-700 dark:text-gray-200 font-handwriting" required>
+                </div>
+                <div>
+                    <input type="password" id="signup-password" placeholder="Password" class="w-full px-4 py-2 text-lg rounded-md bg-gray-100 dark:bg-gray-700 border-2 border-gray-400 dark:border-gray-600 focus-ring shadow-inner text-gray-700 dark:text-gray-200 font-handwriting" required>
+                </div>
+                <button type="submit" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Sign Up</button>
+                <p class="text-gray-600 dark:text-gray-300">Already have an account? <button type="button" id="show-login-btn" class="text-blue-500 hover:underline">Login</button></p>
+            </form>
+
+            <!-- 2FA Setup/Verification Form -->
+            <div id="twofa-section" class="space-y-4 hidden">
+                <p class="text-gray-700 dark:text-gray-200 mb-2">Scan the QR code with your authenticator app and enter the token to verify.</p>
+                <p class="text-yellow-500 dark:text-yellow-400 text-sm font-bold mb-4">Warning: 5 incorrect attempts will lock your account for 24 hours.</p>
+                <div id="qrcode-container" class="flex justify-center mb-4"></div>
+                <div>
+                    <input type="text" id="twofa-token" placeholder="2FA Token" class="w-full px-4 py-2 text-lg rounded-md bg-gray-100 dark:bg-gray-700 border-2 border-gray-400 dark:border-gray-600 focus-ring shadow-inner text-gray-700 dark:text-gray-200 font-handwriting" required>
+                </div>
+                <button type="button" id="verify-twofa-btn" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Verify 2FA</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Side Menu -->
+    <aside id="side-menu" class="sidebar w-64 bg-gray-100 dark:bg-gray-800 p-4 shadow-lg h-screen sticky top-0 hidden">
+        <h2 class="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-6 font-handwriting">Menu</h2>
+        <nav>
+            <ul>
+                <li class="mb-4">
+                    <button id="menu-todo-app" class="w-full text-left text-xl font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 focus-ring">Todo App</button>
+                </li>
+                <li class="mb-4">
+                    <button id="menu-form-app" class="w-full text-left text-xl font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 focus-ring">User Form App</button>
+                </li>
+                <li class="mb-4">
+                    <button id="menu-form-admin" class="w-full text-left text-xl font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 focus-ring">User Form App Admin</button>
+                </li>
+                <li class="mb-4">
+                    <button id="menu-settings" class="w-full text-left text-xl font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 focus-ring">Settings</button>
+                </li>
+                <li class="mb-4">
+                    <button id="menu-progress-bar" class="w-full text-left text-xl font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 focus-ring">Progress Bar</button>
+                </li>
+                <li class="mb-4">
+                    <button id="logout-btn" class="w-full text-left text-xl font-medium text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-600 focus-ring">Logout</button>
+                </li>
+            </ul>
+        </nav>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div id="main-content-area" class="flex-1 p-4 sm:p-6 md:p-8 hidden">
+        
+        <header class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center mb-8">
+            <div class="flex items-center">
+                <button id="menu-toggle-btn" class="p-2 rounded-full text-gray-600 dark:text-gray-300 hover:bg-black/10 dark:hover:bg-white/10 focus-ring mr-4" title="Toggle Menu">
+                    <svg class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                </button>
+                <h1 class="text-5xl font-bold text-gray-700 dark:text-gray-200 font-handwriting" id="main-title">My Notes</h1>
+            </div>
+            <div class="relative md:col-span-1" id="global-search-container">
+                <input type="search" id="search-input" placeholder="Search notes..." class="w-full px-4 py-2 text-lg rounded-full bg-white/60 dark:bg-gray-800/60 border-2 border-gray-400 dark:border-gray-600 focus-ring shadow-inner text-gray-700 dark:text-gray-200 font-handwriting">
+                <svg class="h-5 w-5 absolute top-1/2 right-4 -translate-y-1/2 text-gray-400" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd" /></svg>
+            </div>
+            <div class="flex items-center justify-end space-x-2 md:col-span-1">
+                <img id="profile-picture-icon" class="profile-pic-icon" src="123.avif" alt="Profile Picture">
+                <button id="theme-toggle" class="p-2 rounded-full text-gray-600 dark:text-gray-300 hover:bg-black/10 dark:hover:bg-white/10 focus-ring" title="Toggle Dark Mode"><svg id="theme-icon-light" class="h-7 w-7 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg><svg id="theme-icon-dark" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9 0 008.354-5.646z" /></svg></button>
+            </div>
+        </header>
+
+        <!-- Todo App Section -->
+        <section id="todo-app-section" class="module-section">
+            <div class="mb-8 max-w-2xl mx-auto">
+                <form id="add-task-form" class="relative">
+                    <input type="text" id="task-input" placeholder="Scribble a new note..." class="w-full pl-5 pr-28 py-4 text-xl rounded-full bg-white/60 dark:bg-gray-800/60 border-2 border-gray-400 dark:border-gray-600 focus-ring shadow-inner text-gray-700 dark:text-gray-200 font-handwriting">
+                    <div id="priority-selector" class="absolute right-16 top-1/2 -translate-y-1/2 flex space-x-2">
+                        <button type="button" data-priority="low" class="h-5 w-5 rounded-full border-2 border-white" style="background-color: var(--pin-low);" title="Low Priority"></button>
+                        <button type="button" data-priority="medium" class="h-5 w-5 rounded-full border-2 border-white ring-2 ring-blue-500" style="background-color: var(--pin-medium);" title="Medium Priority"></button>
+                        <button type="button" data-priority="high" class="h-5 w-5 rounded-full border-2 border-white" style="background-color: var(--pin-high);" title="High Priority"></button>
+                    </div>
+                    <button type="submit" class="absolute right-2 top-1/2 -translate-y-1/2 p-3 rounded-full bg-blue-500 hover:bg-blue-600 text-white focus-ring shadow-lg"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg></button>
+                </form>
+                <p id="validation-warning" class="text-center text-red-500 dark:text-red-400 font-bold h-4 mt-2 transition-opacity duration-300 opacity-0"></p>
+            </div>
+
+            <div class="flex justify-center space-x-4 mb-8">
+                <button data-filter="all" class="filter-btn px-4 py-2 rounded-full bg-blue-500 text-white shadow-lg focus-ring">All</button>
+                <button data-filter="active" class="filter-btn px-4 py-2 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 shadow-lg focus-ring">Active</button>
+                <button data-filter="completed" class="filter-btn px-4 py-2 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 shadow-lg focus-ring">Completed</button>
+            </div>
+
+            <div id="task-list" class="note-container"></div>
+        </section>
+
+        <!-- User Form App Section -->
+        <section id="form-app-section" class="module-section hidden">
+            <h2 class="text-4xl font-bold text-gray-700 dark:text-gray-200 mb-6 font-handwriting text-center">User Information Form</h2>
+            <div class="max-w-2xl mx-auto bg-white dark:bg-gray-800 p-8 rounded-lg shadow-xl">
+                <!-- Step Indicator -->
+                <div class="flex items-center justify-between mb-8">
+                    <div class="step-indicator flex items-center text-blue-500" data-step="0">
+                        <div class="step-circle bg-blue-500 text-white rounded-full h-8 w-8 flex items-center justify-center font-bold">1</div>
+                        <div class="step-label ml-2 font-semibold">Personal</div>
+                    </div>
+                    <div class="step-line h-1 flex-1 mx-4 bg-gray-300 dark:bg-gray-600"></div>
+                    <div class="step-indicator flex items-center text-gray-500" data-step="1">
+                        <div class="step-circle bg-gray-300 dark:bg-gray-600 text-gray-500 dark:text-gray-400 rounded-full h-8 w-8 flex items-center justify-center font-bold">2</div>
+                        <div class="step-label ml-2 font-semibold">Interests</div>
+                    </div>
+                    <div class="step-line h-1 flex-1 mx-4 bg-gray-300 dark:bg-gray-600"></div>
+                    <div class="step-indicator flex items-center text-gray-500" data-step="2">
+                        <div class="step-circle bg-gray-300 dark:bg-gray-600 text-gray-500 dark:text-gray-400 rounded-full h-8 w-8 flex items-center justify-center font-bold">3</div>
+                        <div class="step-label ml-2 font-semibold">Medical</div>
+                    </div>
+                </div>
+                <form id="multi-step-form">
+                    <!-- Slide 1: Personal Information -->
+                    <div id="form-slide-1" class="form-slide active">
+                        <h3 class="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-100">Personal Information</h3>
+                        <div class="mb-4">
+                            <label for="form-name" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Name:</label>
+                            <input type="text" id="form-name" class="form-input w-full" required>
+                        </div>
+                        <div class="mb-4">
+                            <label for="form-phone" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Phone:</label>
+                            <input type="tel" id="form-phone" class="form-input w-full" required>
+                        </div>
+                        <div class="mb-4">
+                            <label for="form-email" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Email:</label>
+                            <input type="email" id="form-email" class="form-input w-full" required>
+                        </div>
+                        <div class="mb-4">
+                            <label for="form-address" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Address:</label>
+                            <textarea id="form-address" class="form-input w-full" rows="3" required></textarea>
+                        </div>
+                        <button type="button" id="form-next-1" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Next</button>
+                    </div>
+
+                    <!-- Slide 2: Interests -->
+                    <div id="form-slide-2" class="form-slide">
+                        <h3 class="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-100">Interests</h3>
+                        <div class="mb-4">
+                            <label for="form-books" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Favorite Books/Genres:</label>
+                            <input type="text" id="form-books" class="form-input w-full">
+                        </div>
+                        <div class="mb-4">
+                            <label for="form-driving" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Driving Experience:</label>
+                            <input type="text" id="form-driving" class="form-input w-full">
+                        </div>
+                        <div class="mb-4">
+                            <label for="form-visit" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Where you like to visit:</label>
+                            <input type="text" id="form-visit" class="form-input w-full">
+                        </div>
+                        <div class="mb-4">
+                            <label for="form-movies" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Favorite Movies:</label>
+                            <input type="text" id="form-movies" class="form-input w-full">
+                        </div>
+                        <div class="mb-4">
+                            <label for="form-tvseries" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Favorite TV Series:</label>
+                            <input type="text" id="form-tvseries" class="form-input w-full">
+                        </div>
+                        <button type="button" id="form-prev-2" class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline mr-2">Previous</button>
+                        <button type="button" id="form-next-2" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Next</button>
+                    </div>
+
+                    <!-- Slide 3: Medical Condition -->
+                    <div id="form-slide-3" class="form-slide">
+                        <h3 class="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-100">Medical Information</h3>
+                        <div class="mb-4">
+                            <label for="form-medical-condition" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Any Medical Conditions?</label>
+                            <textarea id="form-medical-condition" class="form-input w-full" rows="4"></textarea>
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Details:</label>
+                            <div class="flex items-center mb-2">
+                                <input type="checkbox" id="medical-allergies" class="mr-2 leading-tight">
+                                <label for="medical-allergies" class="text-sm text-gray-700 dark:text-gray-300">Allergies</label>
+                            </div>
+                            <div class="flex items-center mb-2">
+                                <input type="checkbox" id="medical-chronic" class="mr-2 leading-tight">
+                                <label for="medical-chronic" class="text-sm text-gray-700 dark:text-gray-300">Chronic Illness</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="medical-medication" class="mr-2 leading-tight">
+                                <label for="medical-medication" class="text-sm text-gray-700 dark:text-gray-300">On Medication</label>
+                            </div>
+                        </div>
+                        <button type="button" id="form-prev-3" class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline mr-2">Previous</button>
+                        <button type="submit" id="form-submit" class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Submit</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- User Form App Admin Section -->
+        <section id="form-admin-section" class="module-section hidden">
+            <h2 class="text-4xl font-bold text-gray-700 dark:text-gray-200 mb-6 font-handwriting text-center">Form Submissions Admin</h2>
+            <div id="form-submissions-list" class="note-container">
+                <p class="text-center text-gray-500 dark:text-gray-400 col-span-full">No form submissions yet.</p>
+            </div>
+        </section>
+
+        <!-- Settings Section -->
+        <section id="settings-section" class="module-section hidden">
+            <h2 class="text-4xl font-bold text-gray-700 dark:text-gray-200 mb-6 font-handwriting text-center">Settings</h2>
+            <div class="max-w-2xl mx-auto bg-white dark:bg-gray-800 p-8 rounded-lg shadow-xl">
+                <div class="mb-8 pb-8 border-b border-gray-200 dark:border-gray-700">
+                    <h3 class="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-100">Encryption Settings</h3>
+                    <label for="encryption-key-input" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Encryption Key:
+                        <span class="relative group">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4 inline-block ml-1 align-middle text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 cursor-help">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708.292a.75.75 0 001.063.852l.708-.292c.17-.07.34-.145.5-.225m7.5.025A12.75 12.75 0 0112 21.75c-2.312 0-4.612-.39-6.812-1.139m15.36-4.894c-1.314 1.56-2.794 2.94-4.404 4.048C13.933 20.81 12.08 21.75 12 21.75c-1.09 0-2.163-.24-3.172-.704m4.404-4.048c-1.314-1.56-2.794-2.94-4.404-4.048C10.067 3.19 11.92 2.25 12 2.25c1.09 0 2.163.24 3.172.704m-4.404 4.048c1.314 1.56 2.794 2.94 4.404 4.048C14.067 3.19 12.08 2.25 12 2.25c1.09 0 2.163.24 3.172.704M12 12.75a.75.75 0 11-1.5 0 .75.75 0 011.5 0z"></path>
+                            </svg>
+                            <span class="absolute left-full ml-2 w-64 p-2 bg-gray-700 text-white text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-10">
+                                Enter a key to encrypt/decrypt your form submissions. This is for demonstration only and is NOT cryptographically secure. Data will be unreadable without the correct key.
+                            </span>
+                        </span>
+                    </label>
+                    <input type="password" id="encryption-key-input" placeholder="Enter encryption key" class="w-full px-4 py-2 text-lg rounded-full bg-gray-100 dark:bg-gray-700 border-2 border-gray-400 dark:border-gray-600 focus-ring shadow-inner text-gray-700 dark:text-gray-200 font-handwriting">
+                    <div class="flex space-x-2 mt-2">
+                        <button id="set-encryption-key-btn" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Set Encryption Key</button>
+                        <button id="clear-encryption-key-btn" class="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Clear Encryption Key</button>
+                    </div>
+                    <p id="encryption-status" class="text-center text-sm mt-2"></p>
+                </div>
+
+                <div class="mb-8 pb-8 border-b border-gray-200 dark:border-gray-700">
+                    <h3 class="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-100">Profile Picture</h3>
+                    <div class="flex items-center space-x-4 mb-4">
+                        <img id="settings-profile-picture-preview" class="profile-pic-icon" src="123.avif" alt="Profile Picture Preview">
+                        <input type="file" id="profile-picture-upload" accept="image/*" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                    </div>
+                    <div class="flex space-x-2 mt-2">
+                        <button id="save-profile-picture-btn" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Save Profile Picture</button>
+                        <button id="remove-profile-picture-btn" class="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Remove Profile Picture</button>
+                    </div>
+                </div>
+
+                <div class="mb-8 pb-8 border-b border-gray-200 dark:border-gray-700">
+                    <h3 class="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-100">Two-Factor Authentication</h3>
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="text-gray-700 dark:text-gray-300">Enable 2FA</span>
+                        <label for="2fa-toggle" class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="2fa-toggle" class="sr-only peer">
+                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                        </label>
+                    </div>
+                    <p class="text-gray-600 dark:text-gray-400 mb-4">Reset your 2FA if you have lost your device or want to use a new authenticator app.</p>
+                    <button id="reset-2fa-btn" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Reset 2FA</button>
+                </div>
+
+
+            </div>
+        </section>
+
+        <!-- Progress Bar Section -->
+        <section id="progress-bar-section" class="module-section hidden">
+            <!-- Progress Bar A -->
+            <div class="progressbar-main-container p-6 bg-gray-800 rounded-xl shadow-2xl border border-gray-700 mx-auto mt-8">
+                <h1 class="text-2xl font-semibold mb-6 text-center text-indigo-400">
+                    Progress bar A
+                </h1>
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-sm font-medium text-gray-400">Current Status:</span>
+                    <span id="percentage-display-A" class="text-lg font-bold text-indigo-400">0%</span>
+                </div>
+                <div class="progress-bar-container w-full h-3.5 bg-gray-700 rounded-full overflow-hidden shadow-inner">
+                    <div id="progress-bar-fill-A" class="progress-fill h-full rounded-full" style="width: 0%; background-color: #4f46e5;"></div>
+                </div>
+                <p id="status-message-A" class="text-xs text-center mt-4 text-gray-500 italic"></p>
+            </div>
+
+            <!-- Progress Bar B -->
+            <div class="progressbar-main-container p-6 bg-gray-800 rounded-xl shadow-2xl border border-gray-700 mx-auto mt-8">
+                <h1 class="text-2xl font-semibold mb-6 text-center text-indigo-400">
+                    Progress bar B
+                </h1>
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-sm font-medium text-gray-400">Current Status:</span>
+                    <span id="percentage-display-B" class="text-lg font-bold text-indigo-400">0%</span>
+                </div>
+                <div class="progress-bar-container w-full h-3.5 bg-gray-700 rounded-full overflow-hidden shadow-inner">
+                    <div id="progress-bar-fill-B" class="progress-fill h-full rounded-full" style="width: 0%; background-color: #4f46e5;"></div>
+                </div>
+                <p id="status-message-B" class="text-xs text-center mt-4 text-gray-500 italic"></p>
+            </div>
+
+
+        </section>
+
+    </div>
+
+    <!-- Edit Form Modal -->
+    <div id="edit-form-modal" class="modal hidden">
+        <div class="modal-content max-w-2xl w-full">
+            <h2 class="text-3xl font-bold text-gray-700 dark:text-gray-200 mb-6 font-handwriting text-center">Edit User Information</h2>
+            <form id="edit-multi-step-form">
+                <!-- Slide 1: Personal Information -->
+                <div id="edit-form-slide-1" class="form-slide active">
+                    <h3 class="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-100">Personal Information</h3>
+                    <div class="mb-4">
+                        <label for="edit-form-name" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Name:</label>
+                        <input type="text" id="edit-form-name" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700" required>
+                    </div>
+                    <div class="mb-4">
+                        <label for="edit-form-phone" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Phone:</label>
+                        <input type="tel" id="edit-form-phone" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700" required>
+                    </div>
+                    <div class="mb-4">
+                        <label for="edit-form-email" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Email:</label>
+                        <input type="email" id="edit-form-email" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700" required>
+                    </div>
+                    <div class="mb-4">
+                        <label for="edit-form-address" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Address:</label>
+                        <textarea id="edit-form-address" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700" rows="3" required></textarea>
+                    </div>
+                    <button type="button" id="edit-form-next-1" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Next</button>
+                </div>
+
+                <!-- Slide 2: Interests -->
+                <div id="edit-form-slide-2" class="form-slide">
+                    <h3 class="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-100">Interests</h3>
+                    <div class="mb-4">
+                        <label for="edit-form-books" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Favorite Books/Genres:</label>
+                        <input type="text" id="edit-form-books" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700">
+                    </div>
+                    <div class="mb-4">
+                        <label for="edit-form-driving" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Driving Experience:</label>
+                        <input type="text" id="edit-form-driving" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700">
+                    </div>
+                    <div class="mb-4">
+                        <label for="edit-form-visit" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Where you like to visit:</label>
+                        <input type="text" id="edit-form-visit" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700">
+                    </div>
+                    <div class="mb-4">
+                        <label for="edit-form-movies" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Favorite Movies:</label>
+                        <input type="text" id="edit-form-movies" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700">
+                    </div>
+                    <div class="mb-4">
+                        <label for="edit-form-tvseries" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Favorite TV Series:</label>
+                        <input type="text" id="edit-form-tvseries" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700">
+                    </div>
+                    <button type="button" id="edit-form-prev-2" class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline mr-2">Previous</button>
+                    <button type="button" id="edit-form-next-2" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Next</button>
+                </div>
+
+                <!-- Slide 3: Medical Condition -->
+                <div id="edit-form-slide-3" class="form-slide">
+                    <h3 class="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-100">Medical Information</h3>
+                    <div class="mb-4">
+                        <label for="edit-form-medical-condition" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Any Medical Conditions?</label>
+                        <textarea id="edit-form-medical-condition" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700" rows="4"></textarea>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Details:</label>
+                        <div class="flex items-center mb-2">
+                            <input type="checkbox" id="edit-medical-allergies" class="mr-2 leading-tight">
+                            <label for="edit-medical-allergies" class="text-sm text-gray-700 dark:text-gray-300">Allergies</label>
+                        </div>
+                        <div class="flex items-center mb-2">
+                            <input type="checkbox" id="edit-medical-chronic" class="mr-2 leading-tight">
+                            <label for="edit-medical-chronic" class="text-sm text-gray-700 dark:text-gray-300">Chronic Illness</label>
+                        </div>
+                        <div class="flex items-center">
+                            <input type="checkbox" id="edit-medical-medication" class="mr-2 leading-tight">
+                            <label for="edit-medical-medication" class="text-sm text-gray-700 dark:text-gray-300">On Medication</label>
+                        </div>
+                    </div>
+                    <button type="button" id="edit-form-prev-3" class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline mr-2">Previous</button>
+                    <button type="button" id="edit-form-save" class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Save Changes</button>
+                    <button type="button" id="edit-form-cancel" class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline ml-2">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2FA Reset Modal -->
+    <div id="2fa-reset-modal" class="modal hidden">
+        <div class="modal-content max-w-md w-full">
+            <h2 class="text-3xl font-bold text-gray-700 dark:text-gray-200 mb-6 font-handwriting text-center">Reset 2FA</h2>
+            <p class="text-gray-700 dark:text-gray-200 mb-4">Scan the new QR code with your authenticator app. You will be logged out and will need to log in again with the new 2FA token.</p>
+            <div id="2fa-reset-qrcode-container" class="flex justify-center mb-4"></div>
+            <button id="2fa-reset-done-btn" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Done</button>
+        </div>
+    </div>
+
+        <script src="script.js"></script>
+
+    </body>
+
+    </html>

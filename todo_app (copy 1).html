@@ -1,0 +1,2730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Super Sticky Notes & Form App (Vol 2)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* Light Mode Note Colors */
+            --note-yellow-light: #fff7a0; --note-pink-light: #ffc5d0; --note-blue-light: #b3e5fc; --note-green-light: #c8e6c9; --note-purple-light: #d1c4e9;
+            --note-text-light: #374151;
+
+            /* Dark Mode Note Colors */
+            --note-yellow-dark: #786a00; --note-pink-dark: #8c4a57; --note-blue-dark: #2a5b76; --note-green-dark: #3c603e; --note-purple-dark: #50466b;
+            --note-text-dark: #e5e7eb;
+
+            /* Pin Colors */
+            --pin-low: #818cf8; --pin-medium: #fbbf24; --pin-high: #ef4444;
+        }
+
+        body {
+            font-family: 'Roboto', sans-serif;
+            transition: background 0.5s ease;
+            background-size: cover;
+            background-position: center;
+            background-color: #f3f4f6;
+            background-image: linear-gradient(to bottom right, #e0e7ff, #c7d2fe);
+        }
+        .dark body { 
+            background-color: #111827;
+            background-image: linear-gradient(to bottom right, #1f2937, #374151);
+        }
+
+        .font-handwriting { font-family: 'Caveat', cursive; }
+
+        .focus-ring:focus { outline: none; box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.6); }
+
+        .note-container { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1.5rem; }
+
+        .sticky-note {
+            height: 220px; padding: 1.25rem 1.25rem 2.75rem 1.25rem; 
+            box-shadow: 5px 5px 15px rgba(0,0,0,0.2); transition: all 0.2s ease;
+            position: relative; animation: fadeInUp 0.5s ease forwards;
+            display: flex; flex-direction: column; justify-content: space-between; cursor: grab;
+        }
+        .sticky-note.dragging { opacity: 0.5; cursor: grabbing; box-shadow: 10px 10px 25px rgba(0,0,0,0.4); transform: scale(1.05); }
+        
+        .note-yellow { background-color: var(--note-yellow-light); color: var(--note-text-light); }
+        .note-pink { background-color: var(--note-pink-light); color: var(--note-text-light); }
+        .note-blue { background-color: var(--note-blue-light); color: var(--note-text-light); }
+        .note-green { background-color: var(--note-green-light); color: var(--note-text-light); }
+        .note-purple { background-color: var(--note-purple-light); color: var(--note-text-light); }
+
+        .dark .note-yellow { background-color: var(--note-yellow-dark); color: var(--note-text-dark); }
+        .dark .note-pink { background-color: var(--note-pink-dark); color: var(--note-text-dark); }
+        .dark .note-blue { background-color: var(--note-blue-dark); color: var(--note-text-dark); }
+        .dark .note-green { background-color: var(--note-green-dark); color: var(--note-text-dark); }
+        .dark .note-purple { background-color: var(--note-purple-dark); color: var(--note-text-dark); }
+
+        .sticky-note:hover { transform: scale(1.05) rotate(0deg) !important; box-shadow: 10px 10px 20px rgba(0,0,0,0.3); z-index: 10; }
+        .sticky-note.completed { opacity: 0.7; }
+        .sticky-note.completed .note-text { text-decoration: line-through; text-decoration-thickness: 2px; }
+
+        .note-text { font-size: 1.75rem; word-wrap: break-word; overflow-y: auto; flex-grow: 1; cursor: text; }
+        .note-pin {
+            position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+            width: 24px; height: 24px; border-radius: 50%; box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+            border: 2px solid #fff; cursor: pointer; transition: all 0.2s ease;
+        }
+        .pin-pulse { animation: pulse 0.5s; }
+
+        .note-footer { position: absolute; bottom: 8px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; }
+        .timestamp { font-size: 0.7rem; opacity: 0.6; }
+        .delete-btn { opacity: 0.4; transition: opacity 0.2s ease, transform 0.2s ease; }
+        .sticky-note:hover .delete-btn { opacity: 1; transform: scale(1.1); }
+
+        #bg-settings-panel { transition: transform 0.3s ease-in-out; max-height: 90vh; overflow-y: auto; }
+
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        @keyframes fadeOutDown { from { opacity: 1; } to { opacity: 0; transform: scale(0.9); } }
+        .form-shake { animation: shake 0.5s ease-in-out; }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 10%, 50%, 90% { transform: translateX(-5px); } 30%, 70% { transform: translateX(5px); } }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.4); } 100% { transform: scale(1); } }
+
+        /* Form App Specific Styles */
+        .form-slide { display: none; }
+        .form-slide.active { display: block; }
+        .form-card {
+            background-color: #ffffff;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+        }
+        .dark .form-card {
+            background-color: #1f2937;
+            color: #e5e7eb;
+        }
+
+        /* Modal Styles */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background-color: #fff;
+            padding: 2rem;
+            border-radius: 0.5rem;
+            max-width: 90%;
+            max-height: 90%;
+            overflow-y: auto;
+            position: relative;
+        }
+        .dark .modal-content {
+            background-color: #1f2937;
+        }
+
+        /* Side Menu Specific Styles */
+        .sidebar {
+            width: 256px; /* Default width */
+            transition: transform 0.3s ease-in-out, opacity 0.3s ease-in-out;
+            flex-shrink: 0; /* Prevent shrinking */
+            transform: translateX(0%);
+            opacity: 1;
+        }
+        .sidebar.collapsed {
+            transform: translateX(-100%); /* Move off-screen */
+            opacity: 0;
+            width: 0; /* Ensure no space is taken */
+            padding: 0; /* Remove padding */
+            box-shadow: none; /* Remove shadow */
+        }
+        .main-content-area {
+            flex-grow: 1; /* Allow main content to grow */
+            transition: margin-left 0.3s ease-in-out, width 0.3s ease-in-out;
+        }
+        .main-content-area.sidebar-collapsed {
+            margin-left: 0; /* When sidebar is collapsed, main content takes full width */
+            width: 100%;
+        }
+
+        /* Profile Picture Styles */
+        .profile-pic-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid #ccc;
+        }
+
+        :root {
+            /* Set a smooth transition on the width property */
+            --transition-speed: 0.7s;
+        }
+
+        .progress-fill {
+            transition: width var(--transition-speed) ease-in-out, background-color var(--transition-speed) ease-in-out;
+            will-change: width; /* Optimization for smooth animation */
+        }
+
+        /* Responsive container width for progress bar */
+        .progressbar-main-container {
+            width: 90%;
+            max-width: 600px;
+        }
+    </style>
+
+</head>
+<body class="dark flex">
+
+    <!-- Authentication Section -->
+    <section id="auth-section" class="module-section flex items-center justify-center h-screen w-full">
+        <div class="bg-white dark:bg-gray-800 p-8 rounded-lg shadow-xl max-w-md w-full text-center">
+            <h2 id="auth-title" class="text-4xl font-bold text-gray-700 dark:text-gray-200 mb-6 font-handwriting">Login</h2>
+            <p id="auth-message" class="text-red-500 dark:text-red-400 mb-4"></p>
+
+            <!-- Login Form -->
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <input type="text" id="login-username" placeholder="Username" class="w-full px-4 py-2 text-lg rounded-md bg-gray-100 dark:bg-gray-700 border-2 border-gray-400 dark:border-gray-600 focus-ring shadow-inner text-gray-700 dark:text-gray-200 font-handwriting" required>
+                </div>
+                <div>
+                    <input type="password" id="login-password" placeholder="Password" class="w-full px-4 py-2 text-lg rounded-md bg-gray-100 dark:bg-gray-700 border-2 border-gray-400 dark:border-gray-600 focus-ring shadow-inner text-gray-700 dark:text-gray-200 font-handwriting" required>
+                </div>
+                <button type="submit" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Login</button>
+                <p class="text-gray-600 dark:text-gray-300">Don't have an account? <button type="button" id="show-signup-btn" class="text-blue-500 hover:underline">Sign Up</button></p>
+            </form>
+
+            <!-- Signup Form -->
+            <form id="signup-form" class="space-y-4 hidden">
+                <div>
+                    <input type="text" id="signup-username" placeholder="Username" class="w-full px-4 py-2 text-lg rounded-md bg-gray-100 dark:bg-gray-700 border-2 border-gray-400 dark:border-gray-600 focus-ring shadow-inner text-gray-700 dark:text-gray-200 font-handwriting" required>
+                </div>
+                <div>
+                    <input type="password" id="signup-password" placeholder="Password" class="w-full px-4 py-2 text-lg rounded-md bg-gray-100 dark:bg-gray-700 border-2 border-gray-400 dark:border-gray-600 focus-ring shadow-inner text-gray-700 dark:text-gray-200 font-handwriting" required>
+                </div>
+                <button type="submit" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Sign Up</button>
+                <p class="text-gray-600 dark:text-gray-300">Already have an account? <button type="button" id="show-login-btn" class="text-blue-500 hover:underline">Login</button></p>
+            </form>
+
+            <!-- 2FA Setup/Verification Form -->
+            <div id="twofa-section" class="space-y-4 hidden">
+                <p class="text-gray-700 dark:text-gray-200 mb-2">Scan the QR code with your authenticator app and enter the token to verify.</p>
+                <p class="text-yellow-500 dark:text-yellow-400 text-sm font-bold mb-4">Warning: 5 incorrect attempts will lock your account for 24 hours.</p>
+                <div id="qrcode-container" class="flex justify-center mb-4"></div>
+                <div>
+                    <input type="text" id="twofa-token" placeholder="2FA Token" class="w-full px-4 py-2 text-lg rounded-md bg-gray-100 dark:bg-gray-700 border-2 border-gray-400 dark:border-gray-600 focus-ring shadow-inner text-gray-700 dark:text-gray-200 font-handwriting" required>
+                </div>
+                <button type="button" id="verify-twofa-btn" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Verify 2FA</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Side Menu -->
+    <aside id="side-menu" class="sidebar w-64 bg-gray-100 dark:bg-gray-800 p-4 shadow-lg h-screen sticky top-0 hidden">
+        <h2 class="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-6 font-handwriting">Menu</h2>
+        <nav>
+            <ul>
+                <li class="mb-4">
+                    <button id="menu-todo-app" class="w-full text-left text-xl font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 focus-ring">Todo App</button>
+                </li>
+                <li class="mb-4">
+                    <button id="menu-form-app" class="w-full text-left text-xl font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 focus-ring">User Form App</button>
+                </li>
+                <li class="mb-4">
+                    <button id="menu-form-admin" class="w-full text-left text-xl font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 focus-ring">User Form App Admin</button>
+                </li>
+                <li class="mb-4">
+                    <button id="menu-settings" class="w-full text-left text-xl font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 focus-ring">Settings</button>
+                </li>
+                <li class="mb-4">
+                    <button id="menu-progress-bar" class="w-full text-left text-xl font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 focus-ring">Progress Bar</button>
+                </li>
+                <li class="mb-4">
+                    <button id="logout-btn" class="w-full text-left text-xl font-medium text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-600 focus-ring">Logout</button>
+                </li>
+            </ul>
+        </nav>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div id="main-content-area" class="flex-1 p-4 sm:p-6 md:p-8 hidden">
+        
+        <header class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center mb-8">
+            <div class="flex items-center">
+                <button id="menu-toggle-btn" class="p-2 rounded-full text-gray-600 dark:text-gray-300 hover:bg-black/10 dark:hover:bg-white/10 focus-ring mr-4" title="Toggle Menu">
+                    <svg class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                </button>
+                <h1 class="text-5xl font-bold text-gray-700 dark:text-gray-200 font-handwriting" id="main-title">My Notes</h1>
+            </div>
+            <div class="relative md:col-span-1" id="global-search-container">
+                <input type="search" id="search-input" placeholder="Search notes..." class="w-full px-4 py-2 text-lg rounded-full bg-white/60 dark:bg-gray-800/60 border-2 border-gray-400 dark:border-gray-600 focus-ring shadow-inner text-gray-700 dark:text-gray-200 font-handwriting">
+                <svg class="h-5 w-5 absolute top-1/2 right-4 -translate-y-1/2 text-gray-400" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd" /></svg>
+            </div>
+            <div class="flex items-center justify-end space-x-2 md:col-span-1">
+                <img id="profile-picture-icon" class="profile-pic-icon" src="/home/kali/vol2/123.avif" alt="Profile Picture">
+                <button id="theme-toggle" class="p-2 rounded-full text-gray-600 dark:text-gray-300 hover:bg-black/10 dark:hover:bg-white/10 focus-ring" title="Toggle Dark Mode"><svg id="theme-icon-light" class="h-7 w-7 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg><svg id="theme-icon-dark" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9 0 008.354-5.646z" /></svg></button>
+            </div>
+        </header>
+
+        <!-- Todo App Section -->
+        <section id="todo-app-section" class="module-section">
+            <div class="mb-8 max-w-2xl mx-auto">
+                <form id="add-task-form" class="relative">
+                    <input type="text" id="task-input" placeholder="Scribble a new note..." class="w-full pl-5 pr-28 py-4 text-xl rounded-full bg-white/60 dark:bg-gray-800/60 border-2 border-gray-400 dark:border-gray-600 focus-ring shadow-inner text-gray-700 dark:text-gray-200 font-handwriting">
+                    <div id="priority-selector" class="absolute right-16 top-1/2 -translate-y-1/2 flex space-x-2">
+                        <button type="button" data-priority="low" class="h-5 w-5 rounded-full border-2 border-white" style="background-color: var(--pin-low);" title="Low Priority"></button>
+                        <button type="button" data-priority="medium" class="h-5 w-5 rounded-full border-2 border-white ring-2 ring-blue-500" style="background-color: var(--pin-medium);" title="Medium Priority"></button>
+                        <button type="button" data-priority="high" class="h-5 w-5 rounded-full border-2 border-white" style="background-color: var(--pin-high);" title="High Priority"></button>
+                    </div>
+                    <button type="submit" class="absolute right-2 top-1/2 -translate-y-1/2 p-3 rounded-full bg-blue-500 hover:bg-blue-600 text-white focus-ring shadow-lg"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg></button>
+                </form>
+                <p id="validation-warning" class="text-center text-red-500 dark:text-red-400 font-bold h-4 mt-2 transition-opacity duration-300 opacity-0"></p>
+            </div>
+
+            <div class="flex justify-center space-x-4 mb-8">
+                <button data-filter="all" class="filter-btn px-4 py-2 rounded-full bg-blue-500 text-white shadow-lg focus-ring">All</button>
+                <button data-filter="active" class="filter-btn px-4 py-2 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 shadow-lg focus-ring">Active</button>
+                <button data-filter="completed" class="filter-btn px-4 py-2 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 shadow-lg focus-ring">Completed</button>
+            </div>
+
+            <div id="task-list" class="note-container"></div>
+        </section>
+
+        <!-- User Form App Section -->
+        <section id="form-app-section" class="module-section hidden">
+            <h2 class="text-4xl font-bold text-gray-700 dark:text-gray-200 mb-6 font-handwriting text-center">User Information Form</h2>
+            <div class="max-w-2xl mx-auto bg-white dark:bg-gray-800 p-8 rounded-lg shadow-xl">
+                <form id="multi-step-form">
+                    <!-- Slide 1: Personal Information -->
+                    <div id="form-slide-1" class="form-slide active">
+                        <h3 class="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-100">Personal Information</h3>
+                        <div class="mb-4">
+                            <label for="form-name" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Name:</label>
+                            <input type="text" id="form-name" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700" required>
+                        </div>
+                        <div class="mb-4">
+                            <label for="form-phone" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Phone:</label>
+                            <input type="tel" id="form-phone" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700" required>
+                        </div>
+                        <div class="mb-4">
+                            <label for="form-email" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Email:</label>
+                            <input type="email" id="form-email" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700" required>
+                        </div>
+                        <div class="mb-4">
+                            <label for="form-address" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Address:</label>
+                            <textarea id="form-address" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700" rows="3" required></textarea>
+                        </div>
+                        <button type="button" id="form-next-1" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Next</button>
+                    </div>
+
+                    <!-- Slide 2: Interests -->
+                    <div id="form-slide-2" class="form-slide">
+                        <h3 class="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-100">Interests</h3>
+                        <div class="mb-4">
+                            <label for="form-books" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Favorite Books/Genres:</label>
+                            <input type="text" id="form-books" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700">
+                        </div>
+                        <div class="mb-4">
+                            <label for="form-driving" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Driving Experience:</label>
+                            <input type="text" id="form-driving" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700">
+                        </div>
+                        <div class="mb-4">
+                            <label for="form-visit" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Where you like to visit:</label>
+                            <input type="text" id="form-visit" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700">
+                        </div>
+                        <div class="mb-4">
+                            <label for="form-movies" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Favorite Movies:</label>
+                            <input type="text" id="form-movies" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700">
+                        </div>
+                        <div class="mb-4">
+                            <label for="form-tvseries" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Favorite TV Series:</label>
+                            <input type="text" id="form-tvseries" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700">
+                        </div>
+                        <button type="button" id="form-prev-2" class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline mr-2">Previous</button>
+                        <button type="button" id="form-next-2" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Next</button>
+                    </div>
+
+                    <!-- Slide 3: Medical Condition -->
+                    <div id="form-slide-3" class="form-slide">
+                        <h3 class="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-100">Medical Information</h3>
+                        <div class="mb-4">
+                            <label for="form-medical-condition" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Any Medical Conditions?</label>
+                            <textarea id="form-medical-condition" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700" rows="4"></textarea>
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Details:</label>
+                            <div class="flex items-center mb-2">
+                                <input type="checkbox" id="medical-allergies" class="mr-2 leading-tight">
+                                <label for="medical-allergies" class="text-sm text-gray-700 dark:text-gray-300">Allergies</label>
+                            </div>
+                            <div class="flex items-center mb-2">
+                                <input type="checkbox" id="medical-chronic" class="mr-2 leading-tight">
+                                <label for="medical-chronic" class="text-sm text-gray-700 dark:text-gray-300">Chronic Illness</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="medical-medication" class="mr-2 leading-tight">
+                                <label for="medical-medication" class="text-sm text-gray-700 dark:text-gray-300">On Medication</label>
+                            </div>
+                        </div>
+                        <button type="button" id="form-prev-3" class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline mr-2">Previous</button>
+                        <button type="submit" id="form-submit" class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Submit</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- User Form App Admin Section -->
+        <section id="form-admin-section" class="module-section hidden">
+            <h2 class="text-4xl font-bold text-gray-700 dark:text-gray-200 mb-6 font-handwriting text-center">Form Submissions Admin</h2>
+            <div id="form-submissions-list" class="note-container">
+                <p class="text-center text-gray-500 dark:text-gray-400 col-span-full">No form submissions yet.</p>
+            </div>
+        </section>
+
+        <!-- Settings Section -->
+        <section id="settings-section" class="module-section hidden">
+            <h2 class="text-4xl font-bold text-gray-700 dark:text-gray-200 mb-6 font-handwriting text-center">Settings</h2>
+            <div class="max-w-2xl mx-auto bg-white dark:bg-gray-800 p-8 rounded-lg shadow-xl">
+                <div class="mb-8 pb-8 border-b border-gray-200 dark:border-gray-700">
+                    <h3 class="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-100">Encryption Settings</h3>
+                    <label for="encryption-key-input" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Encryption Key:
+                        <span class="relative group">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4 inline-block ml-1 align-middle text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 cursor-help">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708.292a.75.75 0 001.063.852l.708-.292c.17-.07.34-.145.5-.225m7.5.025A12.75 12.75 0 0112 21.75c-2.312 0-4.612-.39-6.812-1.139m15.36-4.894c-1.314 1.56-2.794 2.94-4.404 4.048C13.933 20.81 12.08 21.75 12 21.75c-1.09 0-2.163-.24-3.172-.704m4.404-4.048c-1.314-1.56-2.794-2.94-4.404-4.048C10.067 3.19 11.92 2.25 12 2.25c1.09 0 2.163.24 3.172.704m-4.404 4.048c1.314 1.56 2.794 2.94 4.404 4.048C14.067 3.19 12.08 2.25 12 2.25c1.09 0 2.163.24 3.172.704M12 12.75a.75.75 0 11-1.5 0 .75.75 0 011.5 0z"></path>
+                            </svg>
+                            <span class="absolute left-full ml-2 w-64 p-2 bg-gray-700 text-white text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-10">
+                                Enter a key to encrypt/decrypt your form submissions. This is for demonstration only and is NOT cryptographically secure. Data will be unreadable without the correct key.
+                            </span>
+                        </span>
+                    </label>
+                    <input type="password" id="encryption-key-input" placeholder="Enter encryption key" class="w-full px-4 py-2 text-lg rounded-full bg-gray-100 dark:bg-gray-700 border-2 border-gray-400 dark:border-gray-600 focus-ring shadow-inner text-gray-700 dark:text-gray-200 font-handwriting">
+                    <div class="flex space-x-2 mt-2">
+                        <button id="set-encryption-key-btn" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Set Encryption Key</button>
+                        <button id="clear-encryption-key-btn" class="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Clear Encryption Key</button>
+                    </div>
+                    <p id="encryption-status" class="text-center text-sm mt-2"></p>
+                </div>
+
+                <div class="mb-8 pb-8 border-b border-gray-200 dark:border-gray-700">
+                    <h3 class="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-100">Profile Picture</h3>
+                    <div class="flex items-center space-x-4 mb-4">
+                        <img id="settings-profile-picture-preview" class="profile-pic-icon" src="/home/kali/vol2/123.avif" alt="Profile Picture Preview">
+                        <input type="file" id="profile-picture-upload" accept="image/*" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                    </div>
+                    <div class="flex space-x-2 mt-2">
+                        <button id="save-profile-picture-btn" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Save Profile Picture</button>
+                        <button id="remove-profile-picture-btn" class="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Remove Profile Picture</button>
+                    </div>
+                </div>
+
+                <div class="mb-8 pb-8 border-b border-gray-200 dark:border-gray-700">
+                    <h3 class="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-100">Two-Factor Authentication</h3>
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="text-gray-700 dark:text-gray-300">Enable 2FA</span>
+                        <label for="2fa-toggle" class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="2fa-toggle" class="sr-only peer">
+                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                        </label>
+                    </div>
+                    <p class="text-gray-600 dark:text-gray-400 mb-4">Reset your 2FA if you have lost your device or want to use a new authenticator app.</p>
+                    <button id="reset-2fa-btn" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Reset 2FA</button>
+                </div>
+
+
+            </div>
+        </section>
+
+        <!-- Progress Bar Section -->
+        <section id="progress-bar-section" class="module-section hidden">
+            <div class="progressbar-main-container p-6 bg-gray-800 rounded-xl shadow-2xl border border-gray-700 mx-auto mt-8">
+                <h1 class="text-2xl font-semibold mb-6 text-center text-indigo-400">
+                    Progress Bar is here
+                </h1>
+
+                <!-- Percentage Display -->
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-sm font-medium text-gray-400">Current Status:</span>
+                    <span id="percentage-display" class="text-lg font-bold text-indigo-400">0%</span>
+                </div>
+
+                <!-- Progress Bar Container -->
+                <div class="progress-bar-container w-full h-3.5 bg-gray-700 rounded-full overflow-hidden shadow-inner">
+                    <!-- Progress Fill Bar -->
+                    <div id="progress-bar-fill" class="progress-fill h-full rounded-full" style="width: 0%; background-color: #4f46e5;">
+                    </div>
+                </div>
+
+                <!-- Status Message -->
+                <p id="status-message" class="text-xs text-center mt-4 text-gray-500 italic"></p>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- Edit Form Modal -->
+    <div id="edit-form-modal" class="modal hidden">
+        <div class="modal-content max-w-2xl w-full">
+            <h2 class="text-3xl font-bold text-gray-700 dark:text-gray-200 mb-6 font-handwriting text-center">Edit User Information</h2>
+            <form id="edit-multi-step-form">
+                <!-- Slide 1: Personal Information -->
+                <div id="edit-form-slide-1" class="form-slide active">
+                    <h3 class="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-100">Personal Information</h3>
+                    <div class="mb-4">
+                        <label for="edit-form-name" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Name:</label>
+                        <input type="text" id="edit-form-name" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700" required>
+                    </div>
+                    <div class="mb-4">
+                        <label for="edit-form-phone" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Phone:</label>
+                        <input type="tel" id="edit-form-phone" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700" required>
+                    </div>
+                    <div class="mb-4">
+                        <label for="edit-form-email" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Email:</label>
+                        <input type="email" id="edit-form-email" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700" required>
+                    </div>
+                    <div class="mb-4">
+                        <label for="edit-form-address" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Address:</label>
+                        <textarea id="edit-form-address" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700" rows="3" required></textarea>
+                    </div>
+                    <button type="button" id="edit-form-next-1" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Next</button>
+                </div>
+
+                <!-- Slide 2: Interests -->
+                <div id="edit-form-slide-2" class="form-slide">
+                    <h3 class="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-100">Interests</h3>
+                    <div class="mb-4">
+                        <label for="edit-form-books" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Favorite Books/Genres:</label>
+                        <input type="text" id="edit-form-books" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700">
+                    </div>
+                    <div class="mb-4">
+                        <label for="edit-form-driving" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Driving Experience:</label>
+                        <input type="text" id="edit-form-driving" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700">
+                    </div>
+                    <div class="mb-4">
+                        <label for="edit-form-visit" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Where you like to visit:</label>
+                        <input type="text" id="edit-form-visit" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700">
+                    </div>
+                    <div class="mb-4">
+                        <label for="edit-form-movies" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Favorite Movies:</label>
+                        <input type="text" id="edit-form-movies" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700">
+                    </div>
+                    <div class="mb-4">
+                        <label for="edit-form-tvseries" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Favorite TV Series:</label>
+                        <input type="text" id="edit-form-tvseries" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700">
+                    </div>
+                    <button type="button" id="edit-form-prev-2" class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline mr-2">Previous</button>
+                    <button type="button" id="edit-form-next-2" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Next</button>
+                </div>
+
+                <!-- Slide 3: Medical Condition -->
+                <div id="edit-form-slide-3" class="form-slide">
+                    <h3 class="text-2xl font-semibold mb-4 text-gray-800 dark:text-gray-100">Medical Information</h3>
+                    <div class="mb-4">
+                        <label for="edit-form-medical-condition" class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Any Medical Conditions?</label>
+                        <textarea id="edit-form-medical-condition" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 leading-tight focus:outline-none focus:shadow-outline bg-gray-100 dark:bg-gray-700" rows="4"></textarea>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-gray-700 dark:text-gray-300 text-sm font-bold mb-2">Details:</label>
+                        <div class="flex items-center mb-2">
+                            <input type="checkbox" id="edit-medical-allergies" class="mr-2 leading-tight">
+                            <label for="edit-medical-allergies" class="text-sm text-gray-700 dark:text-gray-300">Allergies</label>
+                        </div>
+                        <div class="flex items-center mb-2">
+                            <input type="checkbox" id="edit-medical-chronic" class="mr-2 leading-tight">
+                            <label for="edit-medical-chronic" class="text-sm text-gray-700 dark:text-gray-300">Chronic Illness</label>
+                        </div>
+                        <div class="flex items-center">
+                            <input type="checkbox" id="edit-medical-medication" class="mr-2 leading-tight">
+                            <label for="edit-medical-medication" class="text-sm text-gray-700 dark:text-gray-300">On Medication</label>
+                        </div>
+                    </div>
+                    <button type="button" id="edit-form-prev-3" class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline mr-2">Previous</button>
+                    <button type="button" id="edit-form-save" class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Save Changes</button>
+                    <button type="button" id="edit-form-cancel" class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline ml-2">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2FA Reset Modal -->
+    <div id="2fa-reset-modal" class="modal hidden">
+        <div class="modal-content max-w-md w-full">
+            <h2 class="text-3xl font-bold text-gray-700 dark:text-gray-200 mb-6 font-handwriting text-center">Reset 2FA</h2>
+            <p class="text-gray-700 dark:text-gray-200 mb-4">Scan the new QR code with your authenticator app. You will be logged out and will need to log in again with the new 2FA token.</p>
+            <div id="2fa-reset-qrcode-container" class="flex justify-center mb-4"></div>
+            <button id="2fa-reset-done-btn" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">Done</button>
+        </div>
+    </div>
+
+        <script>
+
+            tailwind.config = { darkMode: 'class' };
+
+    
+
+            document.addEventListener('DOMContentLoaded', () => {
+
+                const getEl = (id) => document.getElementById(id);
+
+                const querySel = (selector) => document.querySelector(selector);
+
+                const querySelAll = (selector) => document.querySelectorAll(selector);
+
+    
+
+                // --- Global Elements ---
+
+                const mainTitle = getEl('main-title');
+
+                const themeToggle = getEl('theme-toggle');
+
+                const themeIconLight = getEl('theme-icon-light');
+
+                const themeIconDark = getEl('theme-icon-dark');
+
+                const globalSearchInputContainer = querySel('header > div.relative'); // Select the div containing the global search input
+
+                const searchInput = getEl('search-input'); // Global search for Todo App and Form Admin
+
+                const profilePictureIcon = getEl('profile-picture-icon');
+
+    
+
+                // --- Authentication Elements ---
+
+                const authSection = getEl('auth-section');
+
+                const authTitle = getEl('auth-title');
+
+                const authMessage = getEl('auth-message');
+
+                const loginForm = getEl('login-form');
+
+                const loginUsernameInput = getEl('login-username');
+
+                const loginPasswordInput = getEl('login-password');
+
+                const showSignupBtn = getEl('show-signup-btn');
+
+                const signupForm = getEl('signup-form');
+
+                const signupUsernameInput = getEl('signup-username');
+
+                const signupPasswordInput = getEl('signup-password');
+
+                const showLoginBtn = getEl('show-login-btn');
+
+                const twofaSection = getEl('twofa-section');
+
+                const qrcodeContainer = getEl('qrcode-container');
+
+                const twofaTokenInput = getEl('twofa-token');
+
+                const verifyTwofaBtn = getEl('verify-twofa-btn');
+
+                const logoutBtn = getEl('logout-btn');
+
+    
+
+                // --- Module Sections ---
+
+                const todoAppSection = getEl('todo-app-section');
+
+                const formAppSection = getEl('form-app-section');
+
+                const formAdminSection = getEl('form-admin-section');
+
+                const settingsSection = getEl('settings-section');
+
+                const progressBarSection = getEl('progress-bar-section');
+
+    
+
+                // --- Side Menu Buttons ---
+
+                const sideMenu = getEl('side-menu');
+
+                const menuToggleBtn = getEl('menu-toggle-btn');
+
+                const mainContentArea = getEl('main-content-area');
+
+                const menuTodoApp = getEl('menu-todo-app');
+
+                const menuFormApp = getEl('menu-form-app');
+
+                const menuFormAdmin = getEl('menu-form-admin');
+
+                const menuSettings = getEl('menu-settings');
+
+                const menuProgressBar = getEl('menu-progress-bar');
+
+    
+
+                // --- Todo App Elements ---
+
+                const taskList = getEl('task-list');
+
+                const taskInput = getEl('task-input');
+
+                const addTaskForm = getEl('add-task-form');
+
+                const validationWarning = getEl('validation-warning');
+
+                const prioritySelector = getEl('priority-selector');
+
+                const filterButtons = querySelAll('.filter-btn');
+
+    
+
+                // --- Form App Elements ---
+
+                const multiStepForm = getEl('multi-step-form');
+
+                const formSlides = querySelAll('#multi-step-form .form-slide');
+
+                let currentSlide = 0;
+
+    
+
+                // Slide 1 elements
+
+                const formName = getEl('form-name');
+
+                const formPhone = getEl('form-phone');
+
+                const formEmail = getEl('form-email');
+
+                const formAddress = getEl('form-address');
+
+                const formNext1 = getEl('form-next-1');
+
+    
+
+                // Slide 2 elements
+
+                const formBooks = getEl('form-books');
+
+                const formDriving = getEl('form-driving');
+
+                const formVisit = getEl('form-visit');
+
+                const formMovies = getEl('form-movies');
+
+                const formTvSeries = getEl('form-tvseries');
+
+                const formPrev2 = getEl('form-prev-2');
+
+                const formNext2 = getEl('form-next-2');
+
+    
+
+                // Slide 3 elements
+
+                const formMedicalCondition = getEl('form-medical-condition');
+
+                const medicalAllergies = getEl('medical-allergies');
+
+                const medicalChronic = getEl('medical-chronic');
+
+                const medicalMedication = getEl('medical-medication');
+
+                const formPrev3 = getEl('form-prev-3');
+
+                const formSubmit = getEl('form-submit');
+
+    
+
+                // --- Form App Admin Elements ---
+
+                const formSubmissionsList = getEl('form-submissions-list');
+
+    
+
+                // --- Settings Elements ---
+
+                const encryptionKeyInput = getEl('encryption-key-input');
+
+                const setEncryptionKeyBtn = getEl('set-encryption-key-btn');
+
+                const clearEncryptionKeyBtn = getEl('clear-encryption-key-btn');
+
+                const encryptionStatus = getEl('encryption-status');
+
+                const profilePictureUpload = getEl('profile-picture-upload');
+
+                const settingsProfilePicturePreview = getEl('settings-profile-picture-preview');
+
+                const saveProfilePictureBtn = getEl('save-profile-picture-btn');
+
+                const removeProfilePictureBtn = getEl('remove-profile-picture-btn');
+
+                const reset2faBtn = getEl('reset-2fa-btn');
+
+                const twofaToggle = getEl('2fa-toggle');
+
+    
+
+                // --- 2FA Reset Modal Elements ---
+
+                const twofaResetModal = getEl('2fa-reset-modal');
+
+                const twofaResetQrcodeContainer = getEl('2fa-reset-qrcode-container');
+
+                const twofaResetDoneBtn = getEl('2fa-reset-done-btn');
+
+    
+
+                // --- Progress Bar Elements (New) ---
+
+                const progressBarFill = getEl('progress-bar-fill');
+
+                const percentageDisplay = getEl('percentage-display');
+
+                const statusMessage = getEl('status-message');
+
+    
+
+                /**
+
+                 * Generates 9 random, unique percentage stops (1 to 99), and ensures 100% is the final stop.
+
+                 * The stops are then sorted in ascending order.
+
+                 * @returns {number[]} Array of 9 sorted random percentage stops plus 100%.
+
+                 */
+
+                function generateRandomSteps() {
+
+                    const uniqueSteps = new Set();
+
+                    while (uniqueSteps.size < 9) {
+
+                        uniqueSteps.add(Math.floor(Math.random() * 99) + 1);
+
+                    }
+
+    
+
+                    const finalSteps = Array.from(uniqueSteps);
+
+                    finalSteps.sort((a, b) => a - b);
+
+    
+
+                    finalSteps.unshift(0);
+
+                    finalSteps.push(100);
+
+    
+
+                    return finalSteps.filter((v, i, a) => a.indexOf(v) === i);
+
+                }
+
+    
+
+                /**
+
+                 * Calculates color based on percentage (from red to green).
+
+                 * @param {number} percent - The current percentage (0 to 100).
+
+                 * @returns {string} The HEX color string.
+
+                 */
+
+                function getColorByPercentage(percent) {
+
+                    const r = Math.min(255, (100 - percent) * 2 * 2.55);
+
+                    const g = Math.min(255, percent * 2 * 2.55);
+
+                    return `rgb(${Math.floor(r)}, ${Math.floor(g)}, 0)`;
+
+                }
+
+    
+
+                /**
+
+                 * Executes the random steps with smooth transitions.
+
+                 */
+
+                let animationLoopInterval = null; // Declare a variable to hold the interval ID
+
+                function runAnimationLoop() {
+
+                    if (animationLoopInterval) clearInterval(animationLoopInterval); // Clear any existing interval
+
+    
+
+                    const steps = generateRandomSteps();
+
+                    console.log("New animation sequence:", steps);
+
+    
+
+                    let stepIndex = 0;
+
+    
+
+                    function nextStep() {
+
+                        if (stepIndex >= steps.length) {
+
+                            setTimeout(() => {
+
+                                progressBarFill.style.width = '0%';
+
+                                percentageDisplay.textContent = '0%';
+
+                                progressBarFill.style.backgroundColor = '#4f46e5';
+
+                                statusMessage.textContent = "Sequence complete. Restarting...";
+
+                                setTimeout(runAnimationLoop, 1000);
+
+                            }, 500);
+
+                            return;
+
+                        }
+
+    
+
+                        const targetPercent = steps[stepIndex];
+
+                        const delay = (stepIndex < steps.length - 1) ? Math.random() * 1500 + 500 : 500;
+
+    
+
+                        progressBarFill.style.width = targetPercent + '%';
+
+                        progressBarFill.style.backgroundColor = getColorByPercentage(targetPercent);
+
+                        percentageDisplay.textContent = targetPercent + '%';
+
+                        statusMessage.textContent = '';
+
+    
+
+                        stepIndex++;
+
+                        animationLoopInterval = setTimeout(nextStep, delay); // Store the timeout ID
+
+                    }
+
+    
+
+                    nextStep();
+
+                }
+
+    
+
+                // --- Edit Form Modal Elements ---
+
+                const editFormModal = getEl('edit-form-modal');
+
+                const editMultiStepForm = getEl('edit-form-modal'); // Corrected to reference the modal itself
+
+                const editFormSlides = querySelAll('#edit-form-modal .form-slide'); // Corrected to query within the modal
+
+                let currentEditSlide = 0;
+
+                let editingSubmissionId = null; // To keep track of which submission is being edited
+
+    
+
+                // Edit Slide 1 elements
+
+                const editFormName = getEl('edit-form-name');
+
+                const editFormPhone = getEl('edit-form-phone');
+
+                const editFormEmail = getEl('edit-form-email');
+
+                const editFormAddress = getEl('edit-form-address');
+
+                const editFormNext1 = getEl('edit-form-next-1');
+
+    
+
+                // Edit Slide 2 elements
+
+                const editFormBooks = getEl('edit-form-books');
+
+                const editFormDriving = getEl('edit-form-driving');
+
+                const editFormVisit = getEl('edit-form-visit');
+
+                const editFormMovies = getEl('edit-form-movies');
+
+                const editFormTvSeries = getEl('edit-form-tvseries');
+
+                const editFormPrev2 = getEl('edit-form-prev-2');
+
+                const editFormNext2 = getEl('edit-form-next-2');
+
+    
+
+                // Edit Slide 3 elements
+
+                const editFormMedicalCondition = getEl('edit-form-medical-condition');
+
+                const editMedicalAllergies = getEl('edit-medical-allergies');
+
+                const editMedicalChronic = getEl('edit-medical-chronic');
+
+                const editMedicalMedication = getEl('edit-medical-medication');
+
+                const editFormPrev3 = getEl('edit-form-prev-3');
+
+                const editFormSave = getEl('edit-form-save');
+
+                const editFormCancel = getEl('edit-form-cancel');
+
+    
+
+                // --- Global State ---
+
+                const noteColorClasses = ['note-yellow', 'note-pink', 'note-blue', 'note-green', 'note-purple'];
+
+                let tasks = JSON.parse(localStorage.getItem('sticky-tasks-v5')) || [];
+
+                let currentPriority = 'medium';
+
+                let currentFilter = 'all';
+
+                let encryptionKey = localStorage.getItem('form-encryption-key') || '';
+
+                let formSubmissions = []; // Will be loaded/decrypted based on key
+
+                let profilePictureDataURL = localStorage.getItem('profile-picture') || '';
+
+                let loggedInUser = localStorage.getItem('loggedInUser'); // Store logged in username
+
+                let tempLoginUsername = '';
+
+                let tempLoginPassword = '';
+
+    
+
+                const API_BASE_URL = 'http://localhost:3000';
+
+    
+
+                // --- Authentication Functions ---
+
+                const showAuthSection = (formType = 'login') => {
+
+                    authSection.classList.remove('hidden');
+
+                    sideMenu.classList.add('hidden');
+
+                    mainContentArea.classList.add('hidden');
+
+    
+
+                    loginForm.classList.add('hidden');
+
+                    signupForm.classList.add('hidden');
+
+                    twofaSection.classList.add('hidden');
+
+                    authMessage.textContent = '';
+
+    
+
+                    if (formType === 'login') {
+
+                        authTitle.textContent = 'Login';
+
+                        loginForm.classList.remove('hidden');
+
+                    } else if (formType === 'signup') {
+
+                        authTitle.textContent = 'Sign Up';
+
+                        signupForm.classList.remove('hidden');
+
+                    }
+
+                    else if (formType === '2fa') {
+
+                        authTitle.textContent = '2FA Verification';
+
+                        twofaSection.classList.remove('hidden');
+
+                    }
+
+                };
+
+    
+
+                const showMainApp = () => {
+
+                    authSection.classList.add('hidden');
+
+                    sideMenu.classList.remove('hidden');
+
+                    mainContentArea.classList.remove('hidden');
+
+                    showModule('todo-app-section'); // Default to Todo App after login
+
+                };
+
+    
+
+                const loginUser = async (username, password, twofa_token = '') => {
+
+                    authMessage.textContent = '';
+
+                    try {
+
+                        const response = await fetch(`${API_BASE_URL}/login`, {
+
+                            method: 'POST',
+
+                            headers: { 'Content-Type': 'application/json' },
+
+                            body: JSON.stringify({ username, password, twofa_token })
+
+                        });
+
+                        const data = await response.json();
+
+    
+
+                        if (response.ok) {
+
+                            localStorage.setItem('loggedInUser', username);
+
+                            loggedInUser = username;
+
+                            showMainApp();
+
+                        } else if (response.status === 403 && data.locked) {
+
+                            alert(`${data.message}\nAccount will unlock at: ${data.unlockTime}`);
+
+                            authMessage.textContent = data.message;
+
+                        } else if (response.status === 403 && data.message === '2FA token required.') {
+
+                            authMessage.textContent = '2FA token required.';
+
+                            tempLoginUsername = username;
+
+                            tempLoginPassword = password;
+
+                            qrcodeContainer.style.display = 'none'; // Hide QR code
+
+                            showAuthSection('2fa');
+
+                        } else {
+
+                            authMessage.textContent = data.message || 'Login failed.';
+
+                        }
+
+                    } catch (error) {
+
+                        console.error('Login error:', error);
+
+                        authMessage.textContent = 'Network error or server unavailable.';
+
+                    }
+
+                };
+
+    
+
+                const signupUser = async (username, password) => {
+
+                    authMessage.textContent = '';
+
+                    try {
+
+                        const response = await fetch(`${API_BASE_URL}/signup`, {
+
+                            method: 'POST',
+
+                            headers: { 'Content-Type': 'application/json' },
+
+                            body: JSON.stringify({ username, password })
+
+                        });
+
+                        const data = await response.json();
+
+    
+
+                        if (response.ok) {
+
+                            authMessage.textContent = data.message;
+
+                            // Proceed to 2FA setup
+
+                            await setup2FA(username, data.twofa_secret);
+
+                        } else {
+
+                            authMessage.textContent = data.message || 'Signup failed.';
+
+                        }
+
+                    } catch (error) {
+
+                        console.error('Signup error:', error);
+
+                        authMessage.textContent = 'Network error or server unavailable.';
+
+                    }
+
+                };
+
+    
+
+                const setup2FA = async (username, secret) => {
+
+                    authMessage.textContent = '';
+
+                    try {
+
+                        const response = await fetch(`${API_BASE_URL}/2fa/setup/${username}`);
+
+                        const data = await response.json();
+
+    
+
+                        if (response.ok) {
+
+                            qrcodeContainer.innerHTML = `<img src="${data.qrcode_url}" alt="2FA QR Code">`;
+
+                            qrcodeContainer.style.display = 'flex'; // Show QR code
+
+                            showAuthSection('2fa');
+
+                            // Store username temporarily for 2FA verification
+
+                            localStorage.setItem('temp2faUser', username);
+
+                        } else {
+
+                            authMessage.textContent = data.message || 'Failed to set up 2FA.';
+
+                        }
+
+                    } catch (error) {
+
+                        console.error('2FA setup error:', error);
+
+                        authMessage.textContent = 'Network error or server unavailable during 2FA setup.';
+
+                    }
+
+                };
+
+    
+
+                const verify2FA = async (username, token) => {
+
+                    authMessage.textContent = '';
+
+                    try {
+
+                        const response = await fetch(`${API_BASE_URL}/2fa/verify`, {
+
+                            method: 'POST',
+
+                            headers: { 'Content-Type': 'application/json' },
+
+                            body: JSON.stringify({ username, twofa_token: token })
+
+                        });
+
+                        const data = await response.json();
+
+    
+
+                        if (response.ok) {
+
+                            localStorage.removeItem('temp2faUser');
+
+                            localStorage.setItem('loggedInUser', username);
+
+                            loggedInUser = username;
+
+                            showMainApp();
+
+                        } else {
+
+                            authMessage.textContent = data.message || '2FA verification failed.';
+
+                        }
+
+                    } catch (error) {
+
+                        console.error('2FA verification error:', error);
+
+                        authMessage.textContent = 'Network error or server unavailable during 2FA verification.';
+
+                    }
+
+                };
+
+    
+
+                const logoutUser = () => {
+
+                    localStorage.removeItem('loggedInUser');
+
+                    loggedInUser = null;
+
+                    tempLoginUsername = '';
+
+                    tempLoginPassword = '';
+
+                    showAuthSection('login');
+
+                };
+
+    
+
+                const reset2FA = async () => {
+
+                    if (!loggedInUser) {
+
+                        alert('You must be logged in to reset 2FA.');
+
+                        return;
+
+                    }
+
+                    if (confirm('Are you sure you want to reset your 2FA? You will be logged out and need to set it up again.')) {
+
+                        try {
+
+                            const response = await fetch(`${API_BASE_URL}/2fa/setup/${loggedInUser}`, {
+
+                                method: 'POST' // Using POST to indicate a change on the server
+
+                            });
+
+                            const data = await response.json();
+
+    
+
+                            if (response.ok) {
+
+                                twofaResetQrcodeContainer.innerHTML = `<img src="${data.qrcode_url}" alt="New 2FA QR Code">`;
+
+                                twofaResetModal.classList.remove('hidden');
+
+                            } else {
+
+                                alert(data.message || 'Failed to reset 2FA.');
+
+                            }
+
+                        } catch (error) {
+
+                            console.error('2FA reset error:', error);
+
+                            alert('Network error or server unavailable during 2FA reset.');
+
+                        }
+
+                    }
+
+                };
+
+    
+
+                const get2FAStatus = async () => {
+
+                    if (!loggedInUser) return;
+
+                    try {
+
+                        const response = await fetch(`${API_BASE_URL}/2fa/status/${loggedInUser}`);
+
+                        const data = await response.json();
+
+                        if (response.ok) {
+
+                            twofaToggle.checked = data.enabled;
+
+                        } else {
+
+                            console.error('Failed to get 2FA status:', data.message);
+
+                        }
+
+                    } catch (error) {
+
+                        console.error('Error getting 2FA status:', error);
+
+                    }
+
+                };
+
+    
+
+                const toggle2FA = async () => {
+
+                    if (!loggedInUser) return;
+
+                    const newStatus = twofaToggle.checked;
+
+                    try {
+
+                        const response = await fetch(`${API_BASE_URL}/2fa/toggle`, {
+
+                            method: 'POST',
+
+                            headers: { 'Content-Type': 'application/json' },
+
+                            body: JSON.stringify({ username: loggedInUser, status: newStatus })
+
+                        });
+
+                        const data = await response.json();
+
+                        if (response.ok) {
+
+                            alert(data.message);
+
+                        } else {
+
+                            alert(data.message || 'Failed to toggle 2FA.');
+
+                            // Revert the toggle on failure
+
+                            twofaToggle.checked = !newStatus;
+
+                        }
+
+                    } catch (error) {
+
+                        console.error('Error toggling 2FA:', error);
+
+                        alert('Network error or server unavailable during 2FA toggle.');
+
+                        // Revert the toggle on failure
+
+                        twofaToggle.checked = !newStatus;
+
+                    }
+
+                };
+
+    
+
+                // --- Encryption/Decryption Functions (Illustrative ONLY - NOT cryptographically secure) ---
+
+                const simpleXORCipher = (str, key) => {
+
+                    if (!key) return str; // If no key, return original string
+
+                    let result = '';
+
+                    for (let i = 0; i < str.length; i++) {
+
+                        result += String.fromCharCode(str.charCodeAt(i) ^ key.charCodeAt(i % key.length));
+
+                    }
+
+                    return result;
+
+                };
+
+    
+
+                const loadFormSubmissions = () => {
+
+                    const encryptedData = localStorage.getItem('form-submissions-v1');
+
+                    if (encryptedData) {
+
+                        try {
+
+                            const decryptedData = simpleXORCipher(encryptedData, encryptionKey);
+
+                            formSubmissions = JSON.parse(decryptedData);
+
+                            if (encryptionKey) {
+
+                                encryptionStatus.textContent = 'Data loaded and decrypted.';
+
+                                encryptionStatus.className = 'text-center text-green-500 text-sm mt-2';
+
+                            } else {
+
+                                encryptionStatus.textContent = 'Data loaded (unencrypted).';
+
+                                encryptionStatus.className = 'text-center text-green-500 text-sm mt-2';
+
+                            }
+
+                        } catch (e) {
+
+                            console.error('Failed to decrypt or parse form submissions:', e);
+
+                            formSubmissions = [];
+
+                            encryptionStatus.textContent = 'Failed to load data. Incorrect key or corrupted data.';
+
+                            encryptionStatus.className = 'text-center text-red-500 text-sm mt-2';
+
+                        }
+
+                    } else {
+
+                        formSubmissions = [];
+
+                        encryptionStatus.textContent = 'No form data found.';
+
+                        encryptionStatus.className = 'text-center text-gray-500 text-sm mt-2';
+
+                    }
+
+                };
+
+    
+
+                const saveFormSubmissions = () => {
+
+                    const dataToEncrypt = JSON.stringify(formSubmissions);
+
+                    const encryptedData = simpleXORCipher(dataToEncrypt, encryptionKey);
+
+                    localStorage.setItem('form-submissions-v1', encryptedData);
+
+                    if (encryptionKey) {
+
+                        encryptionStatus.textContent = 'Data saved and encrypted.';
+
+                        encryptionStatus.className = 'text-center text-green-500 text-sm mt-2';
+
+                    } else {
+
+                        encryptionStatus.textContent = 'Data saved (unencrypted).' ;
+
+                        encryptionStatus.className = 'text-center text-green-500 text-sm mt-2';
+
+                    }
+
+                };
+
+    
+
+                // --- Profile Picture Functions ---
+
+                const loadProfilePicture = () => {
+
+                    if (profilePictureDataURL) {
+
+                        profilePictureIcon.src = profilePictureDataURL;
+
+                        profilePictureIcon.classList.remove('hidden');
+
+                    } else {
+
+                        profilePictureIcon.src = '123.avif'; // Default stock image
+
+                        profilePictureIcon.classList.remove('hidden'); // Ensure it's visible
+
+                    }
+
+                };
+
+    
+
+                // --- Initialization ---
+
+                const init = () => {
+
+                    // Set initial theme to dark by default, or based on saved preference
+
+                    const savedTheme = localStorage.getItem('sticky-theme-v5');
+
+                    if (savedTheme === 'light') {
+
+                        document.documentElement.classList.remove('dark');
+
+                        document.body.classList.remove('dark');
+
+                    } else {
+
+                        document.documentElement.classList.add('dark');
+
+                        document.body.classList.add('dark');
+
+                    }
+
+                    updateThemeIcons();
+
+                    setupEventListeners();
+
+                    loadFormSubmissions(); // Load form submissions with potential decryption
+
+                    loadProfilePicture(); // Load profile picture
+
+    
+
+                    // Check if user is already logged in
+
+                    if (loggedInUser) {
+
+                        showMainApp();
+
+                    } else {
+
+                        showAuthSection('login');
+
+                    }
+
+    
+
+                    // Set initial encryption key input value and status
+
+                    encryptionKeyInput.value = encryptionKey;
+
+                    if (encryptionKey) {
+
+                        encryptionStatus.textContent = 'Encryption key set. Data is encrypted.';
+
+                        encryptionStatus.className = 'text-center text-green-500 text-sm mt-2';
+
+                    } else {
+
+                        encryptionStatus.textContent = 'No encryption key set. Data is NOT encrypted.';
+
+                        encryptionStatus.className = 'text-center text-red-500 text-sm mt-2';
+
+                    }
+
+                };
+
+    
+
+                // --- Theme Toggling ---
+
+                const updateThemeIcons = () => {
+
+                    const isDark = document.documentElement.classList.contains('dark');
+
+                    themeIconLight.classList.toggle('hidden', isDark);
+
+                    themeIconDark.classList.toggle('hidden', !isDark);
+
+                };
+
+    
+
+                // --- Module Switching ---
+
+                const showModule = (moduleId) => {
+
+                    querySelAll('.module-section').forEach(section => {
+
+                        section.classList.add('hidden');
+
+                    });
+
+                    getEl(moduleId).classList.remove('hidden');
+
+    
+
+                    // Stop all running animations/intervals when switching modules
+
+                    if (animationLoopInterval) {
+
+                        clearTimeout(animationLoopInterval);
+
+                        animationLoopInterval = null;
+
+                    }
+
+    
+
+                    // Handle search input visibility and placeholder
+
+                    if (moduleId === 'todo-app-section') {
+
+                        globalSearchInputContainer.classList.remove('hidden');
+
+                        searchInput.placeholder = 'Search notes...';
+
+                        searchInput.value = ''; // Clear search when switching
+
+                        mainTitle.textContent = 'My Notes';
+
+                        renderTasks();
+
+                    } else if (moduleId === 'form-app-section') {
+
+                        globalSearchInputContainer.classList.add('hidden');
+
+                        mainTitle.textContent = 'User Form';
+
+                        showSlide(0);
+
+                    } else if (moduleId === 'form-admin-section') {
+
+                        globalSearchInputContainer.classList.remove('hidden');
+
+                        searchInput.placeholder = 'Search Forms...';
+
+                        searchInput.value = ''; // Clear search when switching
+
+                        mainTitle.textContent = 'Form Submissions';
+
+                        renderFormSubmissions();
+
+                    } else if (moduleId === 'settings-section') {
+
+                        globalSearchInputContainer.classList.add('hidden');
+
+                        searchInput.value = ''; // Clear search when switching
+
+                        mainTitle.textContent = 'Settings';
+
+                        get2FAStatus();
+
+                    } else if (moduleId === 'progress-bar-section') {
+
+                        globalSearchInputContainer.classList.add('hidden');
+
+                        searchInput.value = ''; // Clear search when switching
+
+                        mainTitle.textContent = 'Progress Bar Demo';
+
+                        setTimeout(runAnimationLoop, 200); // Start new progress bar animation
+
+                    }
+
+                };
+
+    
+
+                // --- Side Menu Collapsing ---
+
+                const toggleSideMenu = () => {
+
+                    sideMenu.classList.toggle('collapsed');
+
+                    mainContentArea.classList.toggle('sidebar-collapsed');
+
+                };
+
+    
+
+                // --- Event Listeners Setup ---
+
+                const setupEventListeners = () => {
+
+                    themeToggle.addEventListener('click', () => {
+
+                        const isDark = document.documentElement.classList.toggle('dark');
+
+                        document.body.classList.toggle('dark');
+
+                        localStorage.setItem('sticky-theme-v5', isDark ? 'dark' : 'light');
+
+                        updateThemeIcons();
+
+                    });
+
+    
+
+                    // Auth Event Listeners
+
+                    showSignupBtn.addEventListener('click', () => showAuthSection('signup'));
+
+                    showLoginBtn.addEventListener('click', () => showAuthSection('login'));
+
+    
+
+                    loginForm.addEventListener('submit', async (e) => {
+
+                        e.preventDefault();
+
+                        const username = loginUsernameInput.value;
+
+                        const password = loginPasswordInput.value;
+
+                        await loginUser(username, password);
+
+                    });
+
+    
+
+                    signupForm.addEventListener('submit', async (e) => {
+
+                        e.preventDefault();
+
+                        const username = signupUsernameInput.value;
+
+                        const password = signupPasswordInput.value;
+
+                        await signupUser(username, password);
+
+                    });
+
+    
+
+                    verifyTwofaBtn.addEventListener('click', async () => {
+
+                        const signupUser = localStorage.getItem('temp2faUser');
+
+                        const token = twofaTokenInput.value;
+
+    
+
+                        if (signupUser && token) {
+
+                            // This is for post-signup verification
+
+                            await verify2FA(signupUser, token);
+
+                        } else if (tempLoginUsername && token) {
+
+                            // This is for post-login verification
+
+                            await loginUser(tempLoginUsername, tempLoginPassword, token);
+
+                            // Clear temps after use
+
+                            tempLoginUsername = '';
+
+                            tempLoginPassword = '';
+
+                        } else {
+
+                            authMessage.textContent = 'An error occurred. Please try logging in again.';
+
+                        }
+
+                    });
+
+    
+
+                    logoutBtn.addEventListener('click', logoutUser);
+
+    
+
+                    // Side Menu Navigation
+
+                    menuToggleBtn.addEventListener('click', toggleSideMenu);
+
+                    menuTodoApp.addEventListener('click', () => showModule('todo-app-section'));
+
+                    menuFormApp.addEventListener('click', () => showModule('form-app-section'));
+
+                    menuFormAdmin.addEventListener('click', () => showModule('form-admin-section'));
+
+                    menuSettings.addEventListener('click', () => showModule('settings-section'));
+
+                    menuProgressBar.addEventListener('click', () => showModule('progress-bar-section'));
+
+    
+
+                    // Todo App Event Listeners
+
+                    addTaskForm.addEventListener('submit', e => { e.preventDefault(); addTask(taskInput.value); taskInput.value = ''; });
+
+                    prioritySelector.addEventListener('click', e => {
+
+                        if (e.target.tagName === 'BUTTON') {
+
+                            updatePrioritySelection(e.target.dataset.priority);
+
+                        }
+
+                    });
+
+                    searchInput.addEventListener('input', () => {
+
+                        if (getEl('todo-app-section').classList.contains('hidden') && !getEl('form-app-section').classList.contains('hidden') && !getEl('progress-bar-section').classList.contains('hidden') && !getEl('settings-section').classList.contains('hidden')) {
+
+                            // Do nothing if form app, progress bar, or settings is active, as they don't have a search
+
+                        } else if (getEl('form-admin-section').classList.contains('hidden')) {
+
+                            renderTasks(); // If Todo App is active, search tasks
+
+                        } else {
+
+                            renderFormSubmissions(); // If Form Admin is active, search forms
+
+                        }
+
+                    });
+
+    
+
+                    filterButtons.forEach(button => {
+
+                        button.addEventListener('click', (e) => {
+
+                            currentFilter = e.target.dataset.filter;
+
+                            updateFilterButtons();
+
+                            renderTasks();
+
+                        });
+
+                    });
+
+    
+
+                    // Form App Event Listeners
+
+                    formNext1.addEventListener('click', () => { if (validateSlide1()) showSlide(1); });
+
+                    formPrev2.addEventListener('click', () => showSlide(0));
+
+                    formNext2.addEventListener('click', () => showSlide(2));
+
+                    formPrev3.addEventListener('click', () => showSlide(1));
+
+                    multiStepForm.addEventListener('submit', e => { e.preventDefault(); submitForm(); });
+
+    
+
+                    // Edit Form Modal Event Listeners
+
+                    editFormNext1.addEventListener('click', () => { if (validateEditSlide1()) showEditSlide(1); });
+
+                    editFormPrev2.addEventListener('click', () => showEditSlide(0));
+
+                    editFormNext2.addEventListener('click', () => showEditSlide(2));
+
+                    editFormPrev3.addEventListener('click', () => showEditSlide(1));
+
+                    editFormSave.addEventListener('click', saveEditedForm);
+
+                    editFormCancel.addEventListener('click', closeEditModal);
+
+    
+
+                    // Close modal when clicking outside
+
+                    editFormModal.addEventListener('click', (e) => {
+
+                        if (e.target === editFormModal) {
+
+                            closeEditModal();
+
+                        }
+
+                    });
+
+    
+
+                    // Encryption Key Event Listener
+
+                    setEncryptionKeyBtn.addEventListener('click', () => {
+
+                        encryptionKey = encryptionKeyInput.value;
+
+                        localStorage.setItem('form-encryption-key', encryptionKey);
+
+                        // Re-load and re-render submissions with the new key
+
+                        loadFormSubmissions();
+
+                        renderFormSubmissions();
+
+                    });
+
+    
+
+                    clearEncryptionKeyBtn.addEventListener('click', () => {
+
+                        encryptionKeyInput.value = '';
+
+                        encryptionKey = '';
+
+                        localStorage.removeItem('form-encryption-key');
+
+                        // Re-load and re-render submissions (will now attempt to load unencrypted or fail to decrypt old encrypted data)
+
+                        loadFormSubmissions();
+
+                        renderFormSubmissions();
+
+                    });
+
+    
+
+                    // Profile Picture Event Listeners
+
+                    profilePictureUpload.addEventListener('change', (event) => {
+
+                        const file = event.target.files[0];
+
+                        if (file) {
+
+                            const reader = new FileReader();
+
+                            reader.onload = (e) => {
+
+                                settingsProfilePicturePreview.src = e.target.result;
+
+                                profilePictureDataURL = e.target.result;
+
+                            };
+
+                            reader.readAsDataURL(file);
+
+                        }
+
+                    });
+
+    
+
+                    saveProfilePictureBtn.addEventListener('click', () => {
+
+                        if (profilePictureDataURL) {
+
+                            localStorage.setItem('profile-picture', profilePictureDataURL);
+
+                            profilePictureIcon.src = profilePictureDataURL;
+
+                            profilePictureIcon.classList.remove('hidden');
+
+                            alert('Profile picture saved!');
+
+                        } else {
+
+                            alert('Please select a picture to save.');
+
+                        }
+
+                    });
+
+    
+
+                    removeProfilePictureBtn.addEventListener('click', () => {
+
+                        localStorage.removeItem('profile-picture');
+
+                        profilePictureDataURL = '';
+
+                        settingsProfilePicturePreview.src = '123.avif'; // Set to default
+
+                        profilePictureIcon.src = '123.avif'; // Set to default
+
+                        profilePictureIcon.classList.remove('hidden'); // Ensure it's visible
+
+                        alert('Profile picture removed!');
+
+                    });
+
+    
+
+                    // 2FA Reset Event Listeners
+
+                    reset2faBtn.addEventListener('click', reset2FA);
+
+                    twofaResetDoneBtn.addEventListener('click', () => {
+
+                        twofaResetModal.classList.add('hidden');
+
+                        logoutUser();
+
+                    });
+
+    
+
+                    // 2FA Toggle Event Listener
+
+                    twofaToggle.addEventListener('change', toggle2FA);
+
+                };
+
+    
+
+    
+
+    
+
+                // --- Todo App Functions ---
+
+                const updatePrioritySelection = (priority) => {
+
+                    currentPriority = priority;
+
+                    prioritySelector.querySelectorAll('button').forEach(button => {
+
+                        button.classList.remove('ring-2', 'ring-blue-500');
+
+                        if (button.dataset.priority === priority) {
+
+                            button.classList.add('ring-2', 'ring-blue-500');
+
+                        }
+
+                    });
+
+                };
+
+    
+
+                const updateFilterButtons = () => {
+
+                    filterButtons.forEach(button => {
+
+                        if (button.dataset.filter === currentFilter) {
+
+                            button.classList.remove('bg-gray-200', 'dark:bg-gray-700', 'text-gray-800', 'dark:text-gray-200');
+
+                            button.classList.add('bg-blue-500', 'text-white');
+
+                        } else {
+
+                            button.classList.remove('bg-blue-500', 'text-white');
+
+                            button.classList.add('bg-gray-200', 'dark:bg-gray-700', 'text-gray-800', 'dark:text-gray-200');
+
+                        }
+
+                    });
+
+                };
+
+    
+
+                const addTask = (text) => {
+
+                    if (text.trim() === '') {
+
+                        validationWarning.textContent = 'Note cannot be empty!';
+
+                        validationWarning.classList.remove('opacity-0');
+
+                        addTaskForm.classList.add('form-shake');
+
+                        setTimeout(() => {
+
+                            validationWarning.classList.add('opacity-0');
+
+                            addTaskForm.classList.remove('form-shake');
+
+                        }, 1500);
+
+                        return;
+
+                    }
+
+    
+
+                    const newTask = {
+
+                        id: Date.now(),
+
+                        text: text.trim(),
+
+                        completed: false,
+
+                        priority: currentPriority,
+
+                        color: noteColorClasses[Math.floor(Math.random() * noteColorClasses.length)],
+
+                        timestamp: new Date().toLocaleString()
+
+                    };
+
+                    tasks.unshift(newTask);
+
+                    localStorage.setItem('sticky-tasks-v5', JSON.stringify(tasks)); // Todo tasks are not encrypted
+
+                    renderTasks();
+
+                };
+
+    
+
+                const toggleComplete = (id) => {
+
+                    tasks = tasks.map(task =>
+
+                        task.id === id ? { ...task, completed: !task.completed } : task
+
+                    );
+
+                    localStorage.setItem('sticky-tasks-v5', JSON.stringify(tasks)); // Todo tasks are not encrypted
+
+                    renderTasks();
+
+                };
+
+    
+
+                const deleteTask = (id) => {
+
+                    const noteEl = querySel(`[data-id="${id}"]`);
+
+                    if (noteEl) {
+
+                        noteEl.classList.add('note-exit');
+
+                        noteEl.addEventListener('animationend', () => {
+
+                            tasks = tasks.filter(task => task.id !== id);
+
+                            localStorage.setItem('sticky-tasks-v5', JSON.stringify(tasks)); // Todo tasks are not encrypted
+
+                            renderTasks();
+
+                        });
+
+                    }
+
+                };
+
+    
+
+                const renderTasks = () => {
+
+                    taskList.innerHTML = '';
+
+                    const searchTerm = searchInput.value.toLowerCase();
+
+    
+
+                    const filteredAndSearchedTasks = tasks.filter(task => {
+
+                        const matchesSearch = task.text.toLowerCase().includes(searchTerm);
+
+                        if (currentFilter === 'all') return matchesSearch;
+
+                        if (currentFilter === 'active') return matchesSearch && !task.completed;
+
+                        if (currentFilter === 'completed') return matchesSearch && task.completed;
+
+                        return false;
+
+                    });
+
+    
+
+                    filteredAndSearchedTasks.forEach(task => {
+
+                        const noteEl = document.createElement('div');
+
+                        noteEl.className = `sticky-note rounded-lg p-4 shadow-md relative ${task.color} ${task.completed ? 'completed' : ''}`;
+
+                        noteEl.dataset.id = task.id;
+
+    
+
+                        let pinColor;
+
+                        if (task.priority === 'low') pinColor = 'var(--pin-low)';
+
+                        else if (task.priority === 'medium') pinColor = 'var(--pin-medium)';
+
+                        else pinColor = 'var(--pin-high)';
+
+    
+
+                        noteEl.innerHTML = `
+
+                            <div class="note-pin" style="background-color: ${pinColor};" title="${task.priority.charAt(0).toUpperCase() + task.priority.slice(1)} Priority"></div>
+
+                            <div class="note-text font-handwriting text-2xl mb-4 flex-grow">${task.text}</div>
+
+                            <div class="note-footer">
+
+                                <span class="timestamp text-xs">${task.timestamp}</span>
+
+                                <div class="flex items-center space-x-2">
+
+                                    <button class="complete-btn p-1 rounded-full hover:bg-black/10 dark:hover:bg-white/10" title="Toggle Completion">
+
+                                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${task.completed ? 'M5 13l4 4L19 7' : 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z'}"></path>
+
+                                        </svg>
+
+                                    </button>
+
+                                    <button class="delete-btn p-1 rounded-full hover:bg-black/10 dark:hover:bg-white/10" title="Delete Note">
+
+                                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+
+                                        </svg>
+
+                                    </button>
+
+                                </div>
+
+                            </div>
+
+                        `;
+
+    
+
+                        noteEl.querySelector('.complete-btn').addEventListener('click', () => toggleComplete(task.id));
+
+                        noteEl.querySelector('.delete-btn').addEventListener('click', () => deleteTask(task.id));
+
+                        noteEl.querySelector('.note-pin').addEventListener('click', (e) => {
+
+                            e.stopPropagation();
+
+                        });
+
+    
+
+                        taskList.appendChild(noteEl);
+
+                    });
+
+                };
+
+    
+
+                const updateCompletionProgressBar = () => {
+
+                    const currentProgress = completionProgressBar.value;
+
+                    let targetPercentage = 0;
+
+    
+
+                    if (tasks.length === 0) {
+
+                        targetPercentage = 0;
+
+                    } else {
+
+                        const completedTasks = tasks.filter(task => task.completed).length;
+
+                        targetPercentage = Math.round((completedTasks / tasks.length) * 100);
+
+                    }
+
+    
+
+                    // Animate the first progress bar (JS-based)
+
+                    const duration = 400; // milliseconds
+
+                    const startTime = performance.now();
+
+    
+
+                    const animate = (currentTime) => {
+
+                        const elapsedTime = currentTime - startTime;
+
+                        const progress = Math.min(elapsedTime / duration, 1); // Ensure progress doesn't exceed 1
+
+    
+
+                        const animatedValue = currentProgress + (targetPercentage - currentProgress) * progress;
+
+                        completionProgressBar.value = animatedValue;
+
+                        completionPercentage.textContent = `${Math.round(animatedValue)}%`;
+
+    
+
+                        if (progress < 1) {
+
+                            requestAnimationFrame(animate);
+
+                        }
+
+                    };
+
+    
+
+                    requestAnimationFrame(animate);
+
+                };
+
+    
+
+                // --- Form App Functions ---
+
+                const showSlide = (index) => {
+
+                    formSlides.forEach((slide, i) => {
+
+                        slide.classList.toggle('active', i === index);
+
+                    });
+
+                    currentSlide = index;
+
+                };
+
+    
+
+                const validateSlide1 = () => {
+
+                    let isValid = true;
+
+                    if (!formName.value.trim()) { formName.classList.add('border-red-500'); isValid = false; }
+
+                    if (!formPhone.value.trim()) { formPhone.classList.add('border-red-500'); isValid = false; }
+
+                    if (!formEmail.value.trim() || !formEmail.value.includes('@')) { formEmail.classList.add('border-red-500'); isValid = false; }
+
+                    if (!formAddress.value.trim()) { formAddress.classList.add('border-red-500'); isValid = false; }
+
+                    return isValid;
+
+                };
+
+    
+
+                const submitForm = () => {
+
+                    if (!validateSlide1()) return;
+
+    
+
+                    const newSubmission = {
+
+                        id: Date.now(),
+
+                        name: formName.value.trim(),
+
+                        phone: formPhone.value.trim(),
+
+                        email: formEmail.value.trim(),
+
+                        address: formAddress.value.trim(),
+
+                        books: formBooks.value.trim(),
+
+                        driving: formDriving.value.trim(),
+
+                        visit: formVisit.value.trim(),
+
+                        movies: formMovies.value.trim(),
+
+                        tvseries: formTvSeries.value.trim(),
+
+                        medicalCondition: formMedicalCondition.value.trim(),
+
+                        allergies: medicalAllergies.checked,
+
+                        chronic: medicalChronic.checked,
+
+                        medication: medicalMedication.checked,
+
+                        timestamp: new Date().toLocaleString()
+
+                    };
+
+                    formSubmissions.push(newSubmission);
+
+                    saveFormSubmissions();
+
+                    alert('Form submitted successfully!');
+
+                    // Reset form and go back to first slide
+
+                    multiStepForm.reset();
+
+                    showSlide(0);
+
+                    // Optionally, switch to admin view
+
+                    // showModule('form-admin-section');
+
+                };
+
+    
+
+                // --- Form Admin Functions ---
+
+                const renderFormSubmissions = () => {
+
+                    formSubmissionsList.innerHTML = '';
+
+                    const searchTerm = searchInput.value.toLowerCase();
+
+    
+
+                    const filteredSubmissions = formSubmissions.filter(submission => {
+
+                        return submission.name.toLowerCase().includes(searchTerm) ||
+
+                               submission.email.toLowerCase().includes(searchTerm) ||
+
+                               submission.phone.includes(searchTerm);
+
+                    });
+
+    
+
+                    if (filteredSubmissions.length === 0) {
+
+                        formSubmissionsList.innerHTML = '<p class="text-center text-gray-500 dark:text-gray-400 col-span-full">No form submissions found.</p>';
+
+                        return;
+
+                    }
+
+    
+
+                    filteredSubmissions.forEach(submission => {
+
+                        const submissionEl = document.createElement('div');
+
+                        submissionEl.className = 'sticky-note rounded-lg p-4 shadow-md relative note-blue'; // Default color
+
+                        submissionEl.dataset.id = submission.id;
+
+                        submissionEl.innerHTML = `
+
+                            <div class="note-text font-handwriting text-2xl mb-4 flex-grow">
+
+                                <p><strong>Name:</strong> ${submission.name}</p>
+
+                                <p><strong>Email:</strong> ${submission.email}</p>
+
+                                <p><strong>Phone:</strong> ${submission.phone}</p>
+
+                            </div>
+
+                            <div class="note-footer">
+
+                                <span class="timestamp text-xs">${submission.timestamp}</span>
+
+                                <div class="flex items-center space-x-2">
+
+                                    <button class="edit-form-btn p-1 rounded-full hover:bg-black/10 dark:hover:bg-white/10" title="Edit Submission">
+
+                                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2V9a2 2 0 00-2-2h-5m-2-3l-3 3m0 0l3 3m-3-3h13"></path></svg>
+
+                                    </button>
+
+                                    <button class="delete-form-btn p-1 rounded-full hover:bg-black/10 dark:hover:bg-white/10" title="Delete Submission">
+
+                                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+
+                                    </button>
+
+                                </div>
+
+                            </div>
+
+                        `;
+
+    
+
+                        submissionEl.querySelector('.edit-form-btn').addEventListener('click', () => openEditModal(submission));
+
+                        submissionEl.querySelector('.delete-form-btn').addEventListener('click', () => deleteFormSubmission(submission.id));
+
+                        
+
+                        formSubmissionsList.appendChild(submissionEl);
+
+                    });
+
+                };
+
+    
+
+                const deleteFormSubmission = (id) => {
+
+                    if (confirm('Are you sure you want to delete this submission?')) {
+
+                        formSubmissions = formSubmissions.filter(sub => sub.id !== id);
+
+                        saveFormSubmissions();
+
+                        renderFormSubmissions();
+
+                    }
+
+                };
+
+    
+
+                // --- Edit Form Modal Functions ---
+
+                const openEditModal = (submission) => {
+
+                    editingSubmissionId = submission.id;
+
+                    // Populate form fields
+
+                    editFormName.value = submission.name;
+
+                    editFormPhone.value = submission.phone;
+
+                    editFormEmail.value = submission.email;
+
+                    editFormAddress.value = submission.address;
+
+                    editFormBooks.value = submission.books;
+
+                    editFormDriving.value = submission.driving;
+
+                    editFormVisit.value = submission.visit;
+
+                    editFormMovies.value = submission.movies;
+
+                    editFormTvSeries.value = submission.tvseries;
+
+                    editFormMedicalCondition.value = submission.medicalCondition;
+
+                    editMedicalAllergies.checked = submission.allergies;
+
+                    editMedicalChronic.checked = submission.chronic;
+
+                    editMedicalMedication.checked = submission.medication;
+
+    
+
+                    showEditSlide(0); // Start at the first slide
+
+                    editFormModal.classList.remove('hidden');
+
+                };
+
+    
+
+                const closeEditModal = () => {
+
+                    editFormModal.classList.add('hidden');
+
+                    editingSubmissionId = null;
+
+                    // Reset form and clear any validation errors
+
+                    editMultiStepForm.reset();
+
+                    editFormSlides.forEach(slide => {
+
+                        slide.querySelectorAll('input, textarea').forEach(el => el.classList.remove('border-red-500'));
+
+                    });
+
+                };
+
+    
+
+                const showEditSlide = (index) => {
+
+                    editFormSlides.forEach((slide, i) => {
+
+                        slide.classList.toggle('active', i === index);
+
+                    });
+
+                    currentEditSlide = index;
+
+                };
+
+    
+
+                const validateEditSlide1 = () => {
+
+                    let isValid = true;
+
+                    if (!editFormName.value.trim()) { editFormName.classList.add('border-red-500'); isValid = false; }
+
+                    if (!editFormPhone.value.trim()) { editFormPhone.classList.add('border-red-500'); isValid = false; }
+
+                    if (!editFormEmail.value.trim() || !editFormEmail.value.includes('@')) { editFormEmail.classList.add('border-red-500'); isValid = false; }
+
+                    if (!editFormAddress.value.trim()) { editFormAddress.classList.add('border-red-500'); isValid = false; }
+
+                    return isValid;
+
+                };
+
+    
+
+                const saveEditedForm = () => {
+
+                    if (!validateEditSlide1()) return;
+
+    
+
+                    const submissionIndex = formSubmissions.findIndex(sub => sub.id === editingSubmissionId);
+
+                    if (submissionIndex === -1) return;
+
+    
+
+                    formSubmissions[submissionIndex] = {
+
+                        ...formSubmissions[submissionIndex], // Keep original ID and timestamp
+
+                        name: editFormName.value.trim(),
+
+                        phone: editFormPhone.value.trim(),
+
+                        email: editFormEmail.value.trim(),
+
+                        address: editFormAddress.value.trim(),
+
+                        books: editFormBooks.value.trim(),
+
+                        driving: editFormDriving.value.trim(),
+
+                        visit: editFormVisit.value.trim(),
+
+                        movies: editFormMovies.value.trim(),
+
+                        tvseries: editFormTvSeries.value.trim(),
+
+                        medicalCondition: editFormMedicalCondition.value.trim(),
+
+                        allergies: editMedicalAllergies.checked,
+
+                        chronic: editMedicalChronic.checked,
+
+                        medication: editMedicalMedication.checked,
+
+                        // timestamp: new Date().toLocaleString() // Optionally update timestamp
+
+                    };
+
+    
+
+                    saveFormSubmissions();
+
+                    closeEditModal();
+
+                    renderFormSubmissions(); // Re-render the list
+
+                };
+
+    
+
+    
+
+    
+
+                init();
+
+            });
+
+        </script>
+
+    </body>
+
+    </html>
